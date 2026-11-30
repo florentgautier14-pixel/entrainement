@@ -1,7 +1,7 @@
 // Service worker : met toute l'appli en cache pour qu'elle marche hors-ligne.
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
-const VERSION = 'v1.0.0';
+const VERSION = 'v2.0.0';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -30,6 +30,11 @@ const ASSETS = [
   './js/views/renfo-player.js',
   './js/views/settings.js',
   './js/views/placeholder.js',
+  './js/views/perfs.js',
+  './js/strava/auth.js',
+  './js/strava/api.js',
+  './js/strava/sync.js',
+  './js/strava/stats.js',
 ];
 
 self.addEventListener('install', (event) => {

@@ -10,16 +10,6 @@ const PAGES = {
       'Code couleur et historique consultable',
     ],
   },
-  perfs: {
-    icon: '🏆',
-    title: 'Records & perfs',
-    text: 'Arrive en v2, avec la connexion Strava.',
-    items: [
-      'Records par distance (5 km, 10 km, semi…)',
-      'Top 3 de l’année sur chaque distance',
-      'Segments / KOM à portée',
-    ],
-  },
 };
 
 export function render(el, _arg, name) {

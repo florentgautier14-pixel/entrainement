@@ -2,7 +2,65 @@
 import { getMeta, setMeta, exportData, importData } from '../db.js';
 import { todayKey } from '../dates.js';
 import { phaseInfo } from '../data/daily.js';
-import { refresh, toast } from '../ui/components.js';
+import { refresh, toast, esc } from '../ui/components.js';
+import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect } from '../strava/auth.js';
+import { sync, isSyncing, resetSync } from '../strava/sync.js';
+import { ago } from './perfs.js';
+
+let editing = false;
+
+function stravaGuide() {
+  const s = getStrava();
+  const appUrl = location.origin + location.pathname;
+  const host = location.hostname;
+  const local = host === 'localhost' || host === '127.0.0.1';
+  return `<div class="card guide">
+    <b>Créer ton app Strava (gratuit, 2 min)</b>
+    <ol>
+      <li>Ouvre <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a>, connecté à ton compte Strava.</li>
+      <li>Remplis le formulaire :
+        <ul>
+          <li><b>Application Name</b> : Mon entraînement</li>
+          <li><b>Category</b> : Training</li>
+          <li><b>Website</b> : <code>${esc(appUrl)}</code></li>
+          <li><b>Authorization Callback Domain</b> : <code>${esc(local ? 'ton-pseudo.github.io' : host)}</code> — juste ça, sans https:// ni /</li>
+        </ul>
+      </li>
+      <li>Accepte les conditions et valide. Strava demande ensuite une icône : mets n'importe quelle image.</li>
+      <li>Sur la page de ton app, copie le <b>Client ID</b> et le <b>Client Secret</b> (bouton « show ») ci-dessous.</li>
+    </ol>
+    <div class="field"><div class="fl-l">Client ID</div><input type="text" inputmode="numeric" id="stId" value="${esc(s.clientId || '')}" placeholder="123456" autocomplete="off"></div>
+    <div class="field"><div class="fl-l">Client Secret</div><input type="password" id="stSecret" value="${esc(s.clientSecret || '')}" placeholder="40 caractères" autocomplete="off"></div>
+    <button class="btn flame full" data-act="st-save" style="margin-top:10px">Enregistrer et se connecter</button>
+    ${isConfigured() ? '<button class="btn link full" data-act="st-cancel">Annuler</button>' : ''}
+    <p class="hint" style="margin:12px 0 0">🔒 Le Client Secret reste sur ce téléphone : il n'est envoyé qu'à Strava et n'est jamais inclus dans les exports. Compromis acceptable pour une appli perso ; si ton téléphone est compromis, régénère-le sur la page de ton app Strava.${local ? ' En test sur le PC, « localhost » est toujours accepté par Strava.' : ''}</p>
+  </div>`;
+}
+
+function stravaSection() {
+  if (editing || !isConfigured()) return stravaGuide();
+  const s = getStrava();
+  if (!isConnected()) {
+    return `<div class="card">
+      <div class="fl-l">Identifiants enregistrés<small>Il reste à autoriser l'appli à lire tes activités.</small></div>
+      <button class="btn flame full" data-act="st-connect" style="margin-top:12px">Se connecter à Strava</button>
+      <button class="btn link full" data-act="st-edit">Modifier les identifiants</button>
+    </div>`;
+  }
+  const who = s.athlete ? `${s.athlete.firstname || ''} ${s.athlete.lastname || ''}`.trim() : 'ton compte';
+  const partial = s.scope && !s.scope.includes('activity:read_all');
+  const r = s.lastReport;
+  return `<div class="card">
+    <div class="fl-l">✅ Connecté à ${esc(who)}<small id="stStatus">${isSyncing() ? 'Synchro en cours…' : `Dernière synchro : ${ago(s.lastSync)}`}</small></div>
+    ${partial ? '<p class="hint warn">⚠️ Accès partiel : coche « Voir les données de tes activités privées » lors de la connexion, sinon certaines sorties manqueront.</p>' : ''}
+    ${r && r.error ? `<p class="hint warn">⚠️ ${esc(r.error)}</p>` : ''}
+    <div class="actions">
+      <button class="btn" data-act="st-sync" ${isSyncing() ? 'disabled' : ''}>↻ Synchroniser</button>
+      <button class="btn" data-act="st-disc">Déconnecter</button>
+    </div>
+    <button class="btn link full" data-act="st-reset">Tout re-télécharger depuis zéro</button>
+  </div>`;
+}
 
 export function render(el) {
   const today = todayKey();
@@ -41,9 +99,7 @@ export function render(el) {
     </div>
 
     <h2 class="section-title">Strava</h2>
-    <div class="card">
-      <div class="fl-l">Bientôt (v2)<small>Connexion à ton compte, coche auto des sorties, km de la semaine, records et segments/KOM.</small></div>
-    </div>
+    ${stravaSection()}
 
     <h2 class="section-title">Sauvegarde</h2>
     <div class="card">
@@ -54,7 +110,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v1.0</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v2.0</p>
   `;
 
   el.querySelector('#pullStart').addEventListener('change', (e) => {
@@ -80,7 +136,41 @@ export function render(el) {
       return;
     }
     if (act === 'import') el.querySelector('#importFile').click();
+
+    // ----- Strava -----
+    if (act === 'st-save') {
+      const clientId = el.querySelector('#stId').value.trim();
+      const clientSecret = el.querySelector('#stSecret').value.trim();
+      if (!/^\d+$/.test(clientId)) return toast('Le Client ID est un nombre (ex. 123456).');
+      if (clientSecret.length < 20) return toast('Le Client Secret semble incomplet.');
+      saveStrava({ clientId, clientSecret });
+      editing = false;
+      return startAuth();
+    }
+    if (act === 'st-connect') return startAuth();
+    if (act === 'st-edit') { editing = true; return refresh(); }
+    if (act === 'st-cancel') { editing = false; return refresh(); }
+    if (act === 'st-sync') return runSync();
+    if (act === 'st-disc') {
+      if (!confirm('Déconnecter Strava ? Tes séances déjà cochées restent.')) return;
+      await disconnect();
+      toast('Strava déconnecté');
+      return refresh();
+    }
+    if (act === 'st-reset') {
+      if (!confirm('Effacer la copie locale des activités Strava et tout re-télécharger ?')) return;
+      await resetSync();
+      return runSync();
+    }
   });
+
+  async function runSync() {
+    const p = sync({ onProgress: (m) => { const s = document.querySelector('#stStatus'); if (s) s.textContent = m; } });
+    refresh();
+    const r = await p;
+    toast(r.error ? r.error : `Synchro terminée ✓${r.matched ? ` · ${r.matched} sortie${r.matched > 1 ? 's' : ''} cochée${r.matched > 1 ? 's' : ''}` : ''}`);
+    refresh();
+  }
 
   el.querySelector('#importFile').addEventListener('change', async (e) => {
     const file = e.target.files[0];

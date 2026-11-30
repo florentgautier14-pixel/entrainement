@@ -8,15 +8,31 @@ import * as renfoList from './views/renfo-list.js';
 import * as player from './views/renfo-player.js';
 import * as settings from './views/settings.js';
 import * as placeholder from './views/placeholder.js';
+import * as perfs from './views/perfs.js';
+import { handleCallback } from './strava/auth.js';
+import { sync, syncIfStale } from './strava/sync.js';
 
 const ROUTES = {
   '': home,
   semaine: week,
   renfo: renfoList,
   journal: placeholder,
-  perfs: placeholder,
+  perfs,
   reglages: settings,
 };
+
+const autoRefresh = () => window.dispatchEvent(new CustomEvent('app:refresh', { detail: { auto: true } }));
+
+/** Synchro Strava en tâche de fond (si connectée et pas faite depuis 15 min). */
+async function autoSync(force = false) {
+  const p = force ? sync() : syncIfStale();
+  if (!p) return;
+  autoRefresh();
+  const r = await p;
+  if (r.matched) toast(`🏃 ${r.matched} sortie${r.matched > 1 ? 's' : ''} Strava cochée${r.matched > 1 ? 's' : ''} ✓`);
+  else if (r.error && (force || !r.rateLimited)) toast(r.error);
+  autoRefresh();
+}
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -57,8 +73,11 @@ window.addEventListener('hashchange', () => {
 });
 
 // Redessine l'écran courant après une modification (sans perdre le défilement).
-window.addEventListener('app:refresh', () => {
+window.addEventListener('app:refresh', (e) => {
   if (current === player) return;
+  // Un rafraîchissement automatique ne doit pas effacer une saisie en cours.
+  const focused = document.activeElement;
+  if (e.detail && e.detail.auto && focused && view.contains(focused) && /INPUT|TEXTAREA/.test(focused.tagName)) return;
   const y = window.scrollY;
   render();
   window.scrollTo(0, y);
@@ -68,7 +87,10 @@ window.addEventListener('app:error', (e) => toast(e.detail));
 
 // Retour sur l'appli (ex. le lendemain matin) : on rafraîchit la date du jour.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && current !== player) window.dispatchEvent(new Event('app:refresh'));
+  if (document.visibilityState === 'visible' && current !== player) {
+    autoRefresh();
+    autoSync();
+  }
 });
 
 function registerSW() {
@@ -99,8 +121,20 @@ async function boot() {
     setMeta('pullStart', t);
     setMeta('installedAt', t);
   }
+  // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
+  const callback = handleCallback();
   render();
   registerSW();
+
+  const cb = await callback;
+  if (cb) {
+    if (!cb.ok) toast(cb.message, { ms: 8000 });
+    else {
+      toast(cb.partial ? 'Strava connecté, mais accès partiel aux activités.' : 'Strava connecté ✓ Première synchro en cours…', { ms: 6000 });
+      return autoSync(true);
+    }
+  }
+  autoSync();
 }
 
 boot();

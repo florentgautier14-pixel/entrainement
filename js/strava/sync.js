@@ -1,0 +1,198 @@
+// Synchronisation Strava :
+//  1. récupère les nouvelles activités (copie locale),
+//  2. coche automatiquement les séances de course du planning (km réels),
+//  3. lit le détail des sorties (best efforts + segments), par lots,
+//  4. met à jour les segments suivis (favoris + segments fréquents) et leur KOM.
+// Budget de requêtes par synchro choisi pour rester sous la limite Strava (100 / 15 min).
+import { state, getMeta, setMeta, saveActivities, clearActivities } from '../db.js';
+import { api, parseTime, RateLimitError } from './api.js';
+import { getStrava, saveStrava, isConnected } from './auth.js';
+import { ensureWeek, sessionsOn, linkActivity, addFromStrava } from '../planner.js';
+import { mondayOf } from '../dates.js';
+
+export const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
+const DETAIL_BUDGET = 45;
+const SEGMENT_BUDGET = 15;
+const SEGMENT_TTL = 7 * 24 * 3600 * 1000;
+const AUTO_SYNC_EVERY = 15 * 60 * 1000;
+
+let running = null;
+export const isSyncing = () => !!running;
+
+/** Lance une synchro (une seule à la fois). */
+export function sync(opts = {}) {
+  if (!running) running = doSync(opts).finally(() => { running = null; });
+  return running;
+}
+
+/** Synchro automatique si la dernière date de plus de 15 min. */
+export function syncIfStale(opts) {
+  if (!isConnected() || running || !navigator.onLine) return null;
+  if (Date.now() - (getStrava().lastSync || 0) < AUTO_SYNC_EVERY) return null;
+  return sync(opts);
+}
+
+/** Repart de zéro (activités, détails, segments). */
+export async function resetSync() {
+  await clearActivities();
+  setMeta('segments', {});
+  saveStrava({ cursor: null, lastSync: 0 });
+}
+
+function compact(a) {
+  const local = a.start_date_local || a.start_date;
+  return {
+    id: a.id,
+    name: a.name,
+    sport: a.sport_type || a.type,
+    run: RUN_TYPES.has(a.sport_type || a.type),
+    date: local.slice(0, 10),
+    hour: Number(local.slice(11, 13)),
+    epoch: Math.floor(Date.parse(a.start_date) / 1000),
+    km: (a.distance || 0) / 1000,
+    moving: a.moving_time,
+    elapsed: a.elapsed_time,
+    elev: a.total_elevation_gain,
+  };
+}
+
+const defaultStart = () => Math.floor(new Date(new Date().getFullYear() - 1, 0, 1).getTime() / 1000);
+
+async function fetchActivities(report, onProgress) {
+  const s = getStrava();
+  const after = s.cursor && state.activities.size ? s.cursor : defaultStart();
+  let page = 1;
+  let maxEpoch = 0;
+  for (;;) {
+    onProgress(`Activités Strava (page ${page})…`);
+    const list = await api('/athlete/activities', { after, per_page: 100, page });
+    const batch = list.map((a) => {
+      const c = compact(a);
+      maxEpoch = Math.max(maxEpoch, c.epoch);
+      if (!state.activities.has(c.id)) report.newActivities++;
+      return { ...(state.activities.get(c.id) || {}), ...c };
+    });
+    await saveActivities(batch);
+    if (maxEpoch) saveStrava({ cursor: maxEpoch - 1 });
+    if (list.length < 100) break;
+    page++;
+  }
+}
+
+/** Coche les séances de course correspondant aux sorties Strava (depuis le début du suivi). */
+export function applyToPlan() {
+  const start = getMeta('startWeek');
+  if (!start) return 0;
+  const ignored = new Set(getMeta('stravaIgnored', []));
+  const linked = new Set([...state.sessions.values()].filter((s) => s.stravaId).map((s) => s.stravaId));
+  const runs = [...state.activities.values()]
+    .filter((a) => a.run && a.date >= start && !linked.has(a.id) && !ignored.has(a.id))
+    .sort((a, b) => a.epoch - b.epoch);
+
+  let n = 0;
+  for (const a of runs) {
+    ensureWeek(mondayOf(a.date));
+    const candidates = sessionsOn(a.date).filter((s) => s.kind === 'run' && !s.stravaId && s.status !== 'cancelled');
+    const target = candidates.find((s) => s.status === 'done') || candidates.find((s) => s.status === 'planned');
+    if (target) linkActivity(target.id, a);
+    else addFromStrava(a);
+    n++;
+  }
+  return n;
+}
+
+async function fetchDetails(report, onProgress) {
+  const pending = [...state.activities.values()]
+    .filter((a) => a.run && !a.detail)
+    .sort((a, b) => b.epoch - a.epoch);
+  const todo = pending.slice(0, DETAIL_BUDGET);
+  for (let i = 0; i < todo.length; i++) {
+    onProgress(`Analyse des sorties ${i + 1}/${todo.length}…`);
+    const d = await api(`/activities/${todo[i].id}`);
+    await saveActivities([{
+      ...todo[i],
+      detail: true,
+      bestEfforts: (d.best_efforts || []).map((e) => ({ name: e.name, t: e.elapsed_time, pr: e.pr_rank || null })),
+      segEfforts: (d.segment_efforts || []).map((e) => ({
+        sid: e.segment.id, name: e.segment.name, t: e.elapsed_time, kom: e.kom_rank || null, pr: e.pr_rank || null,
+      })),
+    }]);
+    report.details++;
+  }
+  report.detailsLeft = pending.length - todo.length;
+}
+
+/** Segments courus le plus souvent (d'après le détail des sorties). */
+export function segmentStats() {
+  const map = new Map();
+  for (const a of state.activities.values()) {
+    for (const e of a.segEfforts || []) {
+      const cur = map.get(e.sid) || { sid: e.sid, name: e.name, count: 0, best: Infinity, hasKom: false };
+      cur.count++;
+      cur.best = Math.min(cur.best, e.t);
+      if (e.kom === 1) cur.hasKom = true;
+      map.set(e.sid, cur);
+    }
+  }
+  return map;
+}
+
+async function fetchSegments(report, onProgress) {
+  onProgress('Segments favoris…');
+  const starred = await api('/segments/starred', { per_page: 50 });
+  const starredIds = new Set(starred.map((s) => s.id));
+  const stats = segmentStats();
+  const frequent = [...stats.values()].filter((s) => s.count >= 2).sort((a, b) => b.count - a.count).slice(0, 12).map((s) => s.sid);
+  const ids = [...new Set([...starredIds, ...frequent])];
+
+  const cache = { ...getMeta('segments', {}) };
+  let budget = SEGMENT_BUDGET;
+  for (const id of ids) {
+    const sum = starred.find((s) => s.id === id);
+    const fresh = cache[id] && Date.now() - cache[id].fetchedAt < SEGMENT_TTL;
+    if (!fresh && budget > 0) {
+      budget--;
+      onProgress(`Segments ${SEGMENT_BUDGET - budget}/${Math.min(SEGMENT_BUDGET, ids.length)}…`);
+      const d = await api(`/segments/${id}`);
+      const st = d.athlete_segment_stats || {};
+      cache[id] = {
+        id,
+        name: d.name,
+        km: (d.distance || 0) / 1000,
+        grade: d.average_grade,
+        city: d.city,
+        kom: parseTime(d.xoms && d.xoms.kom),
+        pr: st.pr_elapsed_time || null,
+        prDate: st.pr_date || null,
+        efforts: st.effort_count || 0,
+        fetchedAt: Date.now(),
+      };
+      report.segments++;
+      setMeta('segments', cache);
+    }
+    if (cache[id]) {
+      cache[id].starred = starredIds.has(id);
+      if (!cache[id].pr && sum && sum.athlete_pr_effort) cache[id].pr = sum.athlete_pr_effort.pr_elapsed_time;
+    }
+  }
+  setMeta('segments', cache);
+  setMeta('segmentIds', ids);
+}
+
+async function doSync({ onProgress = () => {} } = {}) {
+  const report = { newActivities: 0, matched: 0, details: 0, detailsLeft: 0, segments: 0, error: null, rateLimited: false };
+  try {
+    await fetchActivities(report, onProgress);
+    report.matched = applyToPlan();
+    await fetchDetails(report, onProgress);
+    await fetchSegments(report, onProgress);
+  } catch (e) {
+    console.warn('Synchro Strava', e);
+    report.error = e.message;
+    report.rateLimited = e instanceof RateLimitError;
+    // Les sorties déjà récupérées sont quand même cochées.
+    report.matched += applyToPlan();
+  }
+  saveStrava({ lastSync: Date.now(), lastReport: report });
+  return report;
+}

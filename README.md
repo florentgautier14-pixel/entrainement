@@ -50,7 +50,20 @@ js/ui/               composants, menus de séance, silhouettes SVG animées
 js/views/            accueil, semaine, renfo, lecteur guidé, réglages
 ```
 
+## Strava (v2)
+
+- Réglages ⚙️ → Strava : guide pour créer ton app sur https://www.strava.com/settings/api
+  (Authorization Callback Domain = `ton-pseudo.github.io`), puis saisie du Client ID / Client Secret.
+- Tout se passe dans le navigateur (Strava accepte les appels directs) : pas de serveur.
+  Compromis : le Client Secret est stocké sur le téléphone, envoyé uniquement à Strava, exclu des exports.
+- Synchro auto à l'ouverture (si > 15 min) : coche les séances de course (km réels), ajoute les sorties
+  non prévues, ignore vélo / elliptique. Première synchro : depuis le 1er janvier de l'an dernier.
+- Perfs : records par distance (best efforts Strava + saisie manuelle), top 3 de l'année,
+  segments favoris ⭐ + segments courus souvent, avec écart au KOM (« à portée » ≤ 5 %).
+- Limite Strava : 100 requêtes / 15 min. L'analyse détaillée des sorties se fait par lots de 45.
+
+Fichiers : `js/strava/auth.js` (OAuth + jetons), `api.js`, `sync.js`, `stats.js`, `js/views/perfs.js`.
+
 ## Feuille de route
 
 - v1.1 : Journal (vue mois).
-- v2 : Strava (OAuth, coche auto, km hebdo réels, records, top 3 de l'année, segments/KOM).

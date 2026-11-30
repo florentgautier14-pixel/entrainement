@@ -14,6 +14,7 @@ function row(s) {
   if (s.kind === 'run') meta.push(`${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km`);
   if (s.optional && s.status === 'planned') meta.push('facultatif');
   if (s.status === 'cancelled') meta.push('annulée');
+  if (s.stravaId) meta.push('Strava ✓');
   if (s.date !== s.origDate && s.status !== 'cancelled') meta.push(`décalée du ${fmtShort(s.origDate)}`);
   return `<div class="row ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}" data-drag>
     <span class="r-ico">${s.kind === 'run' ? '🏃' : '💪'}</span>

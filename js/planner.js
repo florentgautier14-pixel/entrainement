@@ -85,7 +85,33 @@ export function setVariant(id, variant) {
 }
 
 export function deleteSession(id) {
+  const s = state.sessions.get(id);
+  // Une sortie Strava supprimée à la main ne doit pas revenir à la synchro suivante.
+  if (s && s.stravaId) setMeta('stravaIgnored', [...getMeta('stravaIgnored', []), s.stravaId]);
   removeSession(id);
+}
+
+const round1 = (km) => Math.round(km * 10) / 10;
+const slotFromHour = (h) => (h < 11 ? 'matin' : h < 15 ? 'midi' : 'soir');
+
+/** Associe une activité Strava à une séance existante (et la coche). */
+export function linkActivity(id, a) {
+  const s = state.sessions.get(id);
+  return update(id, {
+    status: 'done',
+    doneAt: (s && s.doneAt) || Date.now(),
+    km: round1(a.km),
+    stravaId: a.id,
+    stravaName: a.name,
+  });
+}
+
+/** Crée une séance « faite » à partir d'une sortie Strava non prévue au planning. */
+export function addFromStrava(a) {
+  const s = makeRun(a.date, { title: a.name || 'Sortie', detail: 'Ajoutée depuis Strava', km: round1(a.km) }, 'strava');
+  Object.assign(s, { status: 'done', doneAt: Date.now(), stravaId: a.id, stravaName: a.name, slot: slotFromHour(a.hour ?? 12) });
+  saveSession(s);
+  return s;
 }
 
 export function addRun(date) {

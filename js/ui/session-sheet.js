@@ -20,7 +20,7 @@ export function openActions(s) {
   if (s.status !== 'cancelled') o.push(opt('move', '📅', 'Décaler à un autre jour…'));
   if (s.status === 'cancelled') o.push(opt('restore', '↩', 'Rétablir la séance'));
   else o.push(opt('cancel', '✕', 'Annuler la séance', 'danger'));
-  if (s.source === 'manual') o.push(opt('delete', '🗑', 'Supprimer', 'danger'));
+  if (s.source === 'manual' || s.source === 'strava') o.push(opt('delete', '🗑', 'Supprimer', 'danger'));
 
   const html = `<h3>${esc(s.title)}</h3><div class="sub">${fmtShort(s.date)} · ${esc(s.detail)}</div>${o.join('')}`;
   openSheet(html, (a, _el, sh) => {
