@@ -1,0 +1,149 @@
+// Séances de renfo A → E — contenu exact de l'annexe 1 (chaise romaine + tapis, zéro haltère).
+//
+// Règles de chrono :
+//  - exercice chronométré (time) : compte à rebours = sa durée ;
+//  - exercice en répétitions : fenêtre de travail (work) avec bouton « Fini » pour passer avant ;
+//  - récup (rest) après chaque série, y compris pour enchaîner sur l'exercice suivant ;
+//  - pas de récup après la toute dernière série ;
+//  - compte à rebours global = somme travail + récup.
+
+export const EXERCISES = {
+  dips:         { name: 'Dips sur chaise romaine', fig: 'dips', cue: "Coudes serrés, descends jusqu'à 90°. Garde 1-2 reps en réserve." },
+  pompes:       { name: 'Pompes', fig: 'pompes', cue: 'Corps gainé comme une planche, poitrine près du sol.' },
+  pike:         { name: 'Pompes piquées (pike)', fig: 'pike', cue: 'Hanches hautes, la tête descend entre les mains.' },
+  planche:      { name: 'Planche', fig: 'planche', cue: 'Coudes sous les épaules, fessiers serrés, dos plat.' },
+  plancheResp:  { name: 'Planche + respiration ventrale', fig: 'plancheResp', cue: 'Expiration lente par la bouche, rentre le nombril.' },
+  plancheLat:   { name: 'Planche latérale', fig: 'plancheLat', cue: 'Hanches hautes, corps bien aligné.' },
+  releves:      { name: 'Relevés de jambes suspendu', fig: 'releves', cue: 'Dos contre le dossier, monte les jambes sans balancer.' },
+  deadbug:      { name: 'Dead bug', fig: 'deadbug', cue: 'Bas du dos plaqué au sol, bras et jambe opposés.' },
+  tractions:    { name: 'Tractions', fig: 'tractions', cue: "Selon ta phase de progression. Jamais à l'échec." },
+  australiennes:{ name: 'Tractions australiennes', fig: 'australiennes', cue: 'Rowing inversé sous la barre : corps gainé, poitrine vers la barre.' },
+  pont:         { name: 'Pont fessier', fig: 'pont', cue: '1 ou 2 jambes. Pousse dans les talons, serre les fessiers en haut.' },
+  superman:     { name: 'Superman', fig: 'superman', cue: 'Décolle bras et jambes, regard vers le sol.' },
+  birddog:      { name: 'Bird-dog', fig: 'birddog', cue: 'Bras et jambe opposés, dos plat, bassin stable.' },
+};
+
+export const RENFO = {
+  A: {
+    title: 'Poussée',
+    focus: 'Pecs / triceps / épaules',
+    blocks: [
+      { ex: 'dips', sets: 3, reps: 'max — garde 1-2 reps en réserve', work: 40, rest: 90 },
+      { ex: 'pompes', sets: 3, reps: '12-15 reps', work: 40, rest: 60 },
+      { ex: 'pike', sets: 3, reps: '8-10 reps', work: 40, rest: 60 },
+      { ex: 'planche', sets: 2, time: 45, rest: 45 },
+    ],
+  },
+  B: {
+    title: 'Tronc / spécial course',
+    focus: 'Gainage, respiration, stabilité',
+    blocks: [
+      { ex: 'releves', sets: 3, reps: '10-12 reps', work: 40, rest: 60 },
+      { ex: 'plancheResp', sets: 3, time: 45, rest: 45 },
+      { ex: 'plancheLat', sets: 2, time: 30, perSide: true, rest: 30 },
+      { ex: 'deadbug', sets: 3, reps: '10 par côté', work: 40, rest: 45 },
+    ],
+  },
+  C: {
+    title: 'Tirage',
+    focus: 'Dos / biceps',
+    blocks: [
+      { ex: 'tractions', sets: 3, reps: 'selon niveau', work: 40, rest: 90 },
+      { ex: 'australiennes', sets: 3, reps: '10-12 reps', work: 40, rest: 60 },
+      { ex: 'planche', sets: 2, time: 45, rest: 45 },
+    ],
+  },
+  D: {
+    title: 'Chaîne postérieure + core',
+    focus: 'Fessiers / lombaires / abdos',
+    blocks: [
+      { ex: 'pont', sets: 3, reps: '12-15 reps', work: 40, rest: 45 },
+      { ex: 'superman', sets: 3, reps: '15 reps', work: 30, rest: 45 },
+      { ex: 'releves', sets: 3, reps: '10 reps', work: 40, rest: 60 },
+      { ex: 'birddog', sets: 3, reps: '10 par côté', work: 40, rest: 45 },
+    ],
+  },
+  E: {
+    title: 'Circuit haut du corps',
+    focus: '3 tours, 60 s de récup entre tours',
+    circuit: {
+      rounds: 3,
+      rest: 60,
+      items: [
+        { ex: 'pompes', reps: '10 reps', work: 40 },
+        { ex: 'dips', reps: '8 reps', work: 40 },
+        { ex: 'tractions', reps: 'max', work: 40 },
+        { ex: 'planche', time: 30 },
+      ],
+    },
+  },
+};
+
+export const LETTERS = Object.keys(RENFO);
+
+function workStep(item, sub, opts) {
+  const ex = EXERCISES[item.ex];
+  let target = item.time ? `${item.time} s` : item.reps;
+  if (item.ex === 'tractions' && opts.pullTarget) target = item.reps === 'max' ? `max · ${opts.pullTarget}` : opts.pullTarget;
+  return {
+    kind: 'work',
+    ex: item.ex,
+    name: ex.name,
+    fig: ex.fig,
+    cue: ex.cue,
+    sub,
+    target,
+    timed: !!item.time,
+    duration: item.time || item.work,
+  };
+}
+
+/** Liste ordonnée des étapes (travail / récup) d'une séance. */
+export function buildSteps(letter, opts = {}) {
+  const s = RENFO[letter];
+  const steps = [];
+
+  if (s.blocks) {
+    s.blocks.forEach((b, bi) => {
+      for (let set = 1; set <= b.sets; set++) {
+        const sides = b.perSide && b.time ? [' · côté gauche', ' · côté droit'] : [''];
+        sides.forEach((side) => steps.push(workStep(b, `Série ${set}/${b.sets}${side}`, opts)));
+        const isLast = bi === s.blocks.length - 1 && set === b.sets;
+        if (!isLast) steps.push({ kind: 'rest', name: 'Récup', duration: b.rest });
+      }
+    });
+  } else {
+    const c = s.circuit;
+    for (let r = 1; r <= c.rounds; r++) {
+      c.items.forEach((it) => steps.push(workStep(it, `Tour ${r}/${c.rounds}`, opts)));
+      if (r < c.rounds) steps.push({ kind: 'rest', name: 'Récup entre tours', duration: c.rest });
+    }
+  }
+
+  // Pour chaque étape : la prochaine étape de travail (affichage « Ensuite » + figure pendant la récup).
+  steps.forEach((st, i) => {
+    st.nextWork = steps.slice(i + 1).find((x) => x.kind === 'work') || null;
+  });
+  return steps;
+}
+
+export const totalDuration = (steps) => steps.reduce((a, s) => a + s.duration, 0);
+
+/** Résumé lisible des exercices d'une séance (pour les listes). */
+export function exerciseSummary(letter) {
+  const s = RENFO[letter];
+  const items = s.blocks || s.circuit.items;
+  return items.map((b) => EXERCISES[b.ex].name.replace(' sur chaise romaine', '').replace(' suspendu', '')).join(' · ');
+}
+
+/** Lignes détaillées pour l'écran de départ. */
+export function blockLines(letter, opts = {}) {
+  const s = RENFO[letter];
+  const fmt = (b) => {
+    const ex = EXERCISES[b.ex];
+    let what = b.time ? `${b.time} s${b.perSide ? ' par côté' : ''}` : b.reps;
+    if (b.ex === 'tractions' && opts.pullTarget) what = b.reps === 'max' ? `max (${opts.pullTarget})` : opts.pullTarget;
+    return { name: ex.name, what: b.sets ? `${b.sets} × ${what}` : what };
+  };
+  return (s.blocks || s.circuit.items).map(fmt);
+}

@@ -1,0 +1,294 @@
+// Renfo guidé : animation, compte à rebours par étape + global, bip, vibration,
+// passage automatique, écran maintenu allumé.
+import { getMeta, setMeta, addLog } from '../db.js';
+import { todayKey, fmtDuration } from '../dates.js';
+import { RENFO, buildSteps, totalDuration, blockLines } from '../data/renfo.js';
+import { phaseInfo } from '../data/daily.js';
+import { completeRenfo } from '../planner.js';
+import { createFigure } from '../ui/figures.js';
+import { esc, haptic, toast } from '../ui/components.js';
+
+const RING_C = 2 * Math.PI * 52;
+
+// ---------- Son ----------
+let audioCtx = null;
+function beep(freq = 880, dur = 0.12, vol = 0.25, delay = 0) {
+  if (!getMeta('sound', true)) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  } catch { /* pas d'audio */ }
+}
+const sigWorkEnd = () => { beep(660, 0.15); beep(990, 0.35, 0.3, 0.18); haptic([200, 100, 200]); };
+const sigGo = () => { beep(990, 0.45, 0.3); haptic(400); };
+const sigTick = () => beep(880, 0.07, 0.15);
+
+// ---------- Écran allumé ----------
+let wakeLock = null;
+async function lockScreen() {
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { /* refusé */ }
+}
+function unlockScreen() {
+  try { if (wakeLock) wakeLock.release(); } catch { /* ignore */ }
+  wakeLock = null;
+}
+
+export function render(el, letter) {
+  letter = (letter || '').toUpperCase();
+  const def = RENFO[letter];
+  if (!def) { location.hash = '#/renfo'; return; }
+
+  const today = todayKey();
+  const ph = phaseInfo(getMeta('pullStart', today), today);
+  const opts = { pullTarget: ph.player };
+  const steps = buildSteps(letter, opts);
+  const total = totalDuration(steps);
+
+  let mode = 'ready';   // ready | countin | run | pause | done
+  let i = 0;            // étape courante
+  let stepEnd = 0;      // horodatage (ms) de fin de l'étape courante
+  let pausedLeft = 0;
+  let lastTickSec = null;
+  let startedAt = 0;
+  let timer = 0;
+  let fig = null;
+
+  const remainAfter = (idx) => steps.slice(idx + 1).reduce((a, s) => a + s.duration, 0);
+
+  // ---------- Écrans ----------
+  function shell(inner) {
+    if (fig) { fig.stop(); fig = null; }
+    el.innerHTML = `<div class="player">
+      <div class="pl-top">
+        <button class="icon-btn" data-act="close" aria-label="Quitter">✕</button>
+        <div class="pl-title">Séance ${letter}<br>${esc(def.title)}</div>
+        <button class="icon-btn sound-btn ${getMeta('sound', true) ? '' : 'off'}" data-act="sound" aria-label="Son">🔊</button>
+        <div class="pl-global"><small>Reste</small><b id="g">${fmtDuration(total)}</b></div>
+      </div>
+      <div class="pl-progress"><i id="prog"></i></div>
+      ${inner}
+    </div>`;
+  }
+
+  function showReady() {
+    const lines = blockLines(letter, opts);
+    shell(`<div class="pl-panel">
+      <div class="pl-fig" id="fig"></div>
+      <h2>${esc(def.title)}</h2>
+      <div class="muted">${esc(def.focus)} · ⏱ ${fmtDuration(total)} · ${steps.filter((s) => s.kind === 'work').length} séries</div>
+      <ol>${lines.map((l) => `<li><b>${esc(l.name)}</b> — ${esc(l.what)}</li>`).join('')}</ol>
+      <button class="btn accent renfo pl-big" data-act="start">▶ Démarrer</button>
+    </div>`);
+    fig = createFigure(el.querySelector('#fig'));
+    fig.set(steps[0].fig);
+  }
+
+  function showStage() {
+    shell(`
+      <div class="pl-stage" id="stage">
+        <div class="pl-fig" id="fig"></div>
+        <div class="pl-name" id="name"></div>
+        <div class="pl-sub" id="sub"></div>
+        <div class="pl-target" id="target"></div>
+        <div class="ring">
+          <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="ring" cx="60" cy="60" r="52" stroke-dasharray="${RING_C}" stroke-dashoffset="0"/></svg>
+          <div class="ring-num" id="num"></div>
+        </div>
+        <div class="pl-cue" id="cue"></div>
+      </div>
+      <div class="pl-next" id="next"></div>
+      <div class="pl-controls">
+        <button class="icon-btn" data-act="prev" aria-label="Étape précédente">⏮</button>
+        <button class="btn pl-pause big" data-act="pause" id="pauseBtn">⏸ Pause</button>
+        <button class="btn primary big" data-act="next" id="mainBtn">Fini ✓</button>
+      </div>`);
+    fig = createFigure(el.querySelector('#fig'));
+  }
+
+  function showCountIn(n) {
+    const stage = el.querySelector('#stage');
+    if (!stage) return;
+    el.querySelector('#name').textContent = 'Prépare-toi';
+    el.querySelector('#sub').textContent = `${steps[0].name} · ${steps[0].sub}`;
+    el.querySelector('#target').textContent = steps[0].target;
+    el.querySelector('#num').textContent = n;
+    el.querySelector('#cue').textContent = steps[0].cue || '';
+    el.querySelector('#next').textContent = '';
+    fig.set(steps[0].fig);
+  }
+
+  function paintStep() {
+    const s = steps[i];
+    const stage = el.querySelector('#stage');
+    if (!stage) return;
+    const rest = s.kind === 'rest';
+    stage.classList.toggle('rest', rest);
+    el.querySelector('#name').textContent = rest ? s.name : s.name;
+    el.querySelector('#sub').textContent = rest ? (s.nextWork ? `Ensuite : ${s.nextWork.name}` : '') : s.sub;
+    el.querySelector('#target').textContent = rest ? (s.nextWork ? `${s.nextWork.sub} · ${s.nextWork.target}` : '') : s.target;
+    el.querySelector('#cue').textContent = rest ? 'Respire, relâche les épaules.' : (s.cue || '');
+    const after = steps[i + 1];
+    el.querySelector('#next').textContent = after ? `Ensuite : ${after.kind === 'rest' ? `récup ${after.duration} s` : `${after.name} · ${after.sub}`}` : 'Dernière étape 💪';
+    el.querySelector('#mainBtn').textContent = rest ? 'Passer ⏭' : (s.timed ? 'Passer ⏭' : 'Fini ✓');
+    fig.set(rest ? (s.nextWork ? s.nextWork.fig : 'repos') : s.fig);
+    el.querySelector('#prog').style.width = `${(i / steps.length) * 100}%`;
+  }
+
+  function paintTime(now) {
+    const left = Math.max(0, (mode === 'pause' ? pausedLeft : stepEnd - now) / 1000);
+    const s = steps[i];
+    const num = el.querySelector('#num');
+    if (!num) return;
+    num.textContent = Math.ceil(left);
+    el.querySelector('#ring').setAttribute('stroke-dashoffset', String(RING_C * (1 - left / s.duration)));
+    el.querySelector('#g').textContent = fmtDuration(Math.ceil(left) + remainAfter(i));
+  }
+
+  // ---------- Boucle ----------
+  function tick() {
+    const now = Date.now();
+    if (mode === 'countin') {
+      const left = Math.ceil((stepEnd - now) / 1000);
+      if (left !== lastTickSec && left > 0) { lastTickSec = left; sigTick(); showCountIn(left); }
+      if (now >= stepEnd) {
+        mode = 'run';
+        i = 0;
+        startedAt = now;
+        stepEnd = now + steps[0].duration * 1000;
+        lastTickSec = null;
+        sigGo();
+        paintStep();
+      }
+      return;
+    }
+    if (mode !== 'run') return;
+
+    // Rattrape les étapes écoulées (appli passée en arrière-plan, etc.)
+    let changed = false;
+    while (now >= stepEnd && mode === 'run') {
+      const ended = steps[i];
+      if (i >= steps.length - 1) return finish();
+      i++;
+      stepEnd += steps[i].duration * 1000;
+      changed = true;
+      if (ended.kind === 'work') sigWorkEnd(); else sigGo();
+      lastTickSec = null;
+    }
+    if (changed) paintStep();
+
+    const left = Math.ceil((stepEnd - now) / 1000);
+    if (left <= 3 && left >= 1 && left !== lastTickSec) { lastTickSec = left; sigTick(); }
+    paintTime(now);
+  }
+
+  function goTo(idx, manual) {
+    if (idx >= steps.length) return finish();
+    const prevKind = steps[i].kind;
+    i = Math.max(0, idx);
+    stepEnd = Date.now() + steps[i].duration * 1000;
+    lastTickSec = null;
+    if (mode === 'pause') { pausedLeft = steps[i].duration * 1000; }
+    if (manual && mode === 'run') { if (prevKind === 'work' && steps[i].kind === 'rest') haptic(60); else sigGo(); }
+    paintStep();
+    paintTime(Date.now());
+  }
+
+  function start() {
+    beep(0, 0.01, 0.0001); // débloque l'audio sur geste utilisateur
+    lockScreen();
+    showStage();
+    mode = 'countin';
+    stepEnd = Date.now() + 3000;
+    lastTickSec = null;
+    showCountIn(3);
+    el.querySelector('#num').textContent = '3';
+    el.querySelector('#ring').setAttribute('stroke-dashoffset', '0');
+    timer = setInterval(tick, 200);
+  }
+
+  function togglePause() {
+    const btn = el.querySelector('#pauseBtn');
+    if (mode === 'run') {
+      mode = 'pause';
+      pausedLeft = stepEnd - Date.now();
+      btn.textContent = '▶ Reprendre';
+      unlockScreen();
+    } else if (mode === 'pause') {
+      mode = 'run';
+      stepEnd = Date.now() + pausedLeft;
+      btn.textContent = '⏸ Pause';
+      lockScreen();
+    }
+  }
+
+  function finish() {
+    mode = 'done';
+    clearInterval(timer);
+    unlockScreen();
+    const real = Math.round((Date.now() - startedAt) / 1000);
+    beep(784, 0.15); beep(988, 0.15, 0.25, 0.16); beep(1175, 0.4, 0.3, 0.32);
+    haptic([100, 60, 100, 60, 300]);
+    shell(`<div class="pl-panel" style="text-align:center">
+      <div style="font-size:72px">💪</div>
+      <h2>Séance ${letter} terminée !</h2>
+      <p class="muted">Durée réelle : ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
+      <button class="btn primary pl-big" data-act="validate" data-real="${real}">✓ Valider la séance</button>
+      <button class="btn link" data-act="leave">Fermer sans valider</button>
+    </div>`);
+    el.querySelector('#g').textContent = '0:00';
+    el.querySelector('#prog').style.width = '100%';
+  }
+
+  // ---------- Événements ----------
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'start') return start();
+    if (act === 'pause') return togglePause();
+    if (act === 'next') { if (mode === 'run' || mode === 'pause') goTo(i + 1, true); return; }
+    if (act === 'prev') { if (mode === 'run' || mode === 'pause') goTo(i - 1, true); return; }
+    if (act === 'sound') {
+      const on = !getMeta('sound', true);
+      setMeta('sound', on);
+      b.classList.toggle('off', !on);
+      return;
+    }
+    if (act === 'validate') {
+      completeRenfo(today, letter);
+      addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now() });
+      toast(`Renfo ${letter} validé 💪`);
+      location.hash = '#/';
+      return;
+    }
+    if (act === 'leave') { location.hash = '#/renfo'; return; }
+    if (act === 'close') {
+      if ((mode === 'run' || mode === 'pause' || mode === 'countin') && !confirm('Quitter la séance en cours ?')) return;
+      location.hash = '#/renfo';
+    }
+  });
+
+  const onVisible = () => {
+    if (document.visibilityState === 'visible' && (mode === 'run' || mode === 'countin')) { lockScreen(); tick(); }
+  };
+  document.addEventListener('visibilitychange', onVisible);
+
+  showReady();
+
+  return () => {
+    clearInterval(timer);
+    unlockScreen();
+    if (fig) fig.stop();
+    document.removeEventListener('visibilitychange', onVisible);
+  };
+}

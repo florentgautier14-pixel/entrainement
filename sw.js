@@ -1,0 +1,69 @@
+// Service worker : met toute l'appli en cache pour qu'elle marche hors-ligne.
+// ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
+// récupère la nouvelle version.
+const VERSION = 'v1.0.0';
+const CACHE = `entrainement-${VERSION}`;
+
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './js/app.js',
+  './js/db.js',
+  './js/dates.js',
+  './js/planner.js',
+  './js/streak.js',
+  './js/data/program.js',
+  './js/data/renfo.js',
+  './js/data/daily.js',
+  './js/ui/components.js',
+  './js/ui/session-sheet.js',
+  './js/ui/figures.js',
+  './js/views/home.js',
+  './js/views/week.js',
+  './js/views/renfo-list.js',
+  './js/views/renfo-player.js',
+  './js/views/settings.js',
+  './js/views/placeholder.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  // Uniquement nos propres fichiers : Strava & co passent directement par le réseau.
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      if (cached) return cached;
+      return fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
+    })
+  );
+});

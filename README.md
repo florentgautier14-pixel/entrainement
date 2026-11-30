@@ -1,1 +1,56 @@
-# entrainement
+# Mon entraînement — PWA perso
+
+Planning course + renfo guidé + routine quotidienne (20 pompes + tractions) avec série.
+100 % statique, hors-ligne, données stockées sur le téléphone (IndexedDB).
+
+## Tester sur le PC
+
+```powershell
+powershell -ExecutionPolicy Bypass -File dev-server.ps1
+```
+
+Puis ouvrir http://localhost:8080. En local, le service worker est désactivé pour voir
+les modifs tout de suite (ajouter `?sw=1` à l'adresse pour tester le mode hors-ligne).
+
+## Mettre en ligne (GitHub Pages, gratuit)
+
+Android n'installe une PWA que si elle est servie en **HTTPS**.
+
+1. Créer un dépôt GitHub (ex. `entrainement`), y pousser tous les fichiers de ce dossier.
+2. Dépôt → **Settings → Pages** → Source : *Deploy from a branch* → branche `main`, dossier `/ (root)`.
+3. L'appli est disponible à `https://<ton-pseudo>.github.io/entrainement/`.
+
+## Installer sur Android
+
+1. Ouvrir l'adresse dans **Chrome**.
+2. Menu ⋮ → **Ajouter à l'écran d'accueil** → **Installer**.
+3. L'icône 🔥 apparaît ; l'appli s'ouvre en plein écran et marche sans réseau.
+
+## Mettre à jour
+
+Après avoir modifié des fichiers : incrémenter `VERSION` dans `sw.js`, pousser sur GitHub.
+Au prochain lancement, l'appli propose « Nouvelle version installée → Recharger ».
+
+## Sauvegarde
+
+Réglages (⚙️ sur l'accueil) → **Exporter** : fichier JSON avec tout l'historique.
+**Importer** pour restaurer (ou passer sur un nouveau téléphone).
+
+## Structure
+
+```
+index.html, manifest.webmanifest, sw.js, icons/, css/app.css
+js/app.js            démarrage + navigation
+js/db.js             stockage IndexedDB + export/import
+js/dates.js          semaines lun→dim, formats FR
+js/planner.js        génération de la semaine, fait/décaler/annuler
+js/streak.js         série pompes + tractions
+js/data/             semaine type, séances A→E, phases tractions (contenu du Google Sheet)
+js/ui/               composants, menus de séance, silhouettes SVG animées
+js/views/            accueil, semaine, renfo, lecteur guidé, réglages
+```
+
+## Feuille de route
+
+- v1.1 : Journal (vue mois).
+- v2 : Strava (OAuth, coche auto, km hebdo réels, records, top 3 de l'année, segments/KOM).
