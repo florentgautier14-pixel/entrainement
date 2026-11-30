@@ -113,6 +113,7 @@ async function boot() {
     await initDB();
   } catch (e) {
     view.innerHTML = '<div class="card">Impossible d’ouvrir le stockage local (navigation privée ?).</div>';
+    window.__booted = true;
     return;
   }
   if (!getMeta('startWeek')) {
@@ -124,6 +125,7 @@ async function boot() {
   // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
   const callback = handleCallback();
   render();
+  window.__booted = true;
   registerSW();
 
   const cb = await callback;

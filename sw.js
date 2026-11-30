@@ -1,7 +1,8 @@
 // Service worker : met toute l'appli en cache pour qu'elle marche hors-ligne.
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
-const VERSION = 'v2.1.0';
+// ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
+const VERSION = 'v2.1.1';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -30,6 +31,7 @@ const ASSETS = [
   './js/views/renfo-player.js',
   './js/views/settings.js',
   './js/views/journal.js',
+  './js/views/placeholder.js',
   './js/views/perfs.js',
   './js/strava/auth.js',
   './js/strava/api.js',
@@ -39,7 +41,11 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+    // cache: 'reload' = on ignore le cache HTTP (GitHub Pages garde les fichiers 10 min),
+    // sinon on risque d'enregistrer un mélange d'anciens et de nouveaux fichiers.
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
