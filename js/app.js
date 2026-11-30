@@ -7,7 +7,7 @@ import * as week from './views/week.js';
 import * as renfoList from './views/renfo-list.js';
 import * as player from './views/renfo-player.js';
 import * as settings from './views/settings.js';
-import * as placeholder from './views/placeholder.js';
+import * as journal from './views/journal.js';
 import * as perfs from './views/perfs.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
@@ -16,7 +16,7 @@ const ROUTES = {
   '': home,
   semaine: week,
   renfo: renfoList,
-  journal: placeholder,
+  journal,
   perfs,
   reglages: settings,
 };

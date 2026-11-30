@@ -64,6 +64,8 @@ js/views/            accueil, semaine, renfo, lecteur guidé, réglages
 
 Fichiers : `js/strava/auth.js` (OAuth + jetons), `api.js`, `sync.js`, `stats.js`, `js/views/perfs.js`.
 
-## Feuille de route
+## Journal (v2.1)
 
-- v1.1 : Journal (vue mois).
+Vue mois en calendrier : km de course par jour, points course / renfo / routine, détail au toucher
+(y compris les autres activités Strava, marquées « hors course »), résumé du mois, swipe pour changer de mois.
+Avant le début du suivi, l'historique vient des sorties Strava.

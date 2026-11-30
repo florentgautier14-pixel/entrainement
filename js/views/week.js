@@ -9,6 +9,9 @@ import { openActions, openAdd, doneFlow } from '../ui/session-sheet.js';
 
 let weekMon = null; // semaine affichée (gardée entre deux rendus)
 
+/** Affiche une semaine précise (depuis le journal). */
+export const setWeek = (mon) => { weekMon = mon; };
+
 function row(s) {
   const meta = [SLOT_LABEL[s.slot]];
   if (s.kind === 'run') meta.push(`${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km`);
