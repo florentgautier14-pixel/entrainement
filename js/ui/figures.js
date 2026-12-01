@@ -7,21 +7,32 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const FLOOR = 128;
 const L = { ua: 22, fa: 20, th: 26, sh: 25, neck: 12, headR: 8 };
 
+// Matériel : chaise romaine (montant, barre de traction, poignées de dips, dossier),
+// barre basse, tapis. Dessin plein (montants épais, poignées, embase).
+const BASE = (x) => `
+  <rect class="fig-steel" x="${x - 26}" y="${FLOOR - 3}" width="56" height="6" rx="3"/>
+  <circle class="fig-steel" cx="${x - 24}" cy="${FLOOR + 3}" r="3"/><circle class="fig-steel" cx="${x + 28}" cy="${FLOOR + 3}" r="3"/>`;
 const TOWER = `
-  <line class="fig-prop" x1="64" y1="8" x2="64" y2="${FLOOR}"/>
-  <line class="fig-prop" x1="46" y1="${FLOOR}" x2="96" y2="${FLOOR}"/>
-  <line class="fig-prop" x1="64" y1="12" x2="122" y2="12"/>
-  <line class="fig-prop" x1="64" y1="72" x2="112" y2="72"/>`;
+  ${BASE(64)}
+  <rect class="fig-steel" x="61" y="6" width="7" height="${FLOOR - 6}" rx="3"/>
+  <rect class="fig-steel" x="61" y="9" width="64" height="6" rx="3"/>
+  <circle class="fig-grip" cx="120" cy="12" r="4"/>
+  <rect class="fig-steel" x="61" y="69" width="54" height="6" rx="3"/>
+  <rect class="fig-grip" x="98" y="68" width="18" height="8" rx="4"/>`;
 const CAPTAIN = `
-  <line class="fig-prop" x1="66" y1="8" x2="66" y2="${FLOOR}"/>
-  <line class="fig-prop" x1="48" y1="${FLOOR}" x2="96" y2="${FLOOR}"/>
-  <line class="fig-prop" x1="66" y1="12" x2="120" y2="12"/>
-  <line class="fig-prop" x1="66" y1="56" x2="104" y2="56"/>
-  <line class="fig-prop" x1="70" y1="30" x2="70" y2="86" style="stroke-width:7"/>`;
+  ${BASE(66)}
+  <rect class="fig-steel" x="63" y="6" width="7" height="${FLOOR - 6}" rx="3"/>
+  <rect class="fig-steel" x="63" y="9" width="60" height="6" rx="3"/>
+  <rect class="fig-steel" x="63" y="53" width="44" height="6" rx="3"/>
+  <rect class="fig-pad" x="69" y="28" width="9" height="60" rx="4"/>
+  <rect class="fig-pad" x="84" y="51" width="22" height="9" rx="4"/>`;
 const LOWBAR = `
-  <line class="fig-prop" x1="150" y1="78" x2="150" y2="${FLOOR}"/>
-  <line class="fig-prop" x1="112" y1="78" x2="152" y2="78"/>`;
-const MAT = `<rect class="fig-mat" x="22" y="${FLOOR - 1}" width="156" height="4" rx="2"/>`;
+  <rect class="fig-steel" x="147" y="76" width="7" height="${FLOOR - 76}" rx="3"/>
+  <rect class="fig-steel" x="132" y="${FLOOR - 3}" width="36" height="6" rx="3"/>
+  <rect class="fig-steel" x="110" y="75" width="44" height="6" rx="3"/>
+  <circle class="fig-grip" cx="122" cy="78" r="4"/>`;
+const MAT = `<rect class="fig-mat" x="20" y="${FLOOR - 2}" width="160" height="6" rx="3"/>
+  <rect class="fig-mat-hi" x="22" y="${FLOOR - 2}" width="156" height="1.5" rx="1"/>`;
 
 // Poses : N=épaules, P=bassin, W1/W2=poignets (proche/loin), F1/F2=pieds.
 // eb/kb = sens de flexion des coudes/genoux [proche, loin].
@@ -142,7 +153,6 @@ function ik(a, c, l1, l2, bend) {
 }
 
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-const pts = (...p) => p.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
 
 function poseAt(def, t) {
   const [A, B] = def.poses;
@@ -158,52 +168,85 @@ function el(name, attrs) {
 
 /**
  * Monte une figure animée dans `container`.
+ * Style « mannequin » : membres en capsules d'épaisseur variable (cuisse > tibia,
+ * bras > avant-bras), membres éloignés plus sombres, ombre au sol, mouvement
+ * avec un temps de maintien en fin d'amplitude.
  * Retourne { set(key), stop() }.
  */
 export function createFigure(container, { freezeAt } = {}) {
   const svg = el('svg', { viewBox: '0 0 200 140', 'aria-hidden': 'true' });
+  const floor = el('line', { class: 'fig-floor', x1: 6, y1: FLOOR + 3, x2: 194, y2: FLOOR + 3 });
+  const shadow = el('ellipse', { class: 'fig-shadow', cx: 100, cy: FLOOR + 2, rx: 36, ry: 3.5 });
   const props = el('g', {});
-  const floor = el('line', { class: 'fig-floor', x1: 8, y1: FLOOR + 2, x2: 192, y2: FLOOR + 2 });
-  const far = el('g', { class: 'fig-far' });
-  const armFar = el('polyline', { class: 'fig-body' });
-  const legFar = el('polyline', { class: 'fig-body' });
-  far.append(legFar, armFar);
-  const legNear = el('polyline', { class: 'fig-body' });
-  const torso = el('line', { class: 'fig-body' });
-  const armNear = el('polyline', { class: 'fig-body' });
-  const head = el('circle', { class: 'fig-head', r: L.headR });
-  svg.append(floor, props, far, legNear, torso, head, armNear);
+  const seg = (cls, w) => el('line', { class: `fig-seg ${cls}`, 'stroke-width': w });
+  // Côté éloigné
+  const farThigh = seg('far', 10); const farShin = seg('far', 8);
+  const farUpper = seg('far', 7.5); const farFore = seg('far', 6.5);
+  const farHand = el('circle', { class: 'fig-far-fill', r: 3.6 });
+  const farFoot = el('circle', { class: 'fig-far-fill', r: 4.2 });
+  const farG = el('g', {});
+  farG.append(farThigh, farShin, farFoot, farUpper, farFore, farHand);
+  // Côté proche
+  const thigh = seg('near', 11); const shin = seg('near', 8.5);
+  const torso = seg('torso', 15); const neck = seg('torso', 6);
+  const upper = seg('near', 8); const fore = seg('near', 7);
+  const hand = el('circle', { class: 'fig-near-fill', r: 3.8 });
+  const foot = el('circle', { class: 'fig-near-fill', r: 4.6 });
+  const head = el('circle', { class: 'fig-head', r: 9 });
+  const shine = el('circle', { class: 'fig-shine', r: 3 });
+  svg.append(floor, shadow, props, farG, thigh, shin, foot, torso, neck, head, shine, upper, fore, hand);
   container.replaceChildren(svg);
+
+  const line = (n, a, b) => {
+    n.setAttribute('x1', a[0].toFixed(1)); n.setAttribute('y1', a[1].toFixed(1));
+    n.setAttribute('x2', b[0].toFixed(1)); n.setAttribute('y2', b[1].toFixed(1));
+  };
+  const dot = (n, p, dx = 0, dy = 0) => { n.setAttribute('cx', (p[0] + dx).toFixed(1)); n.setAttribute('cy', (p[1] + dy).toFixed(1)); };
 
   let def = EX.repos;
   let raf = 0;
   let t0 = performance.now();
 
+  // Aller (45 %) – maintien – retour (45 %) – maintien, avec un lissage sinusoïdal.
+  const smooth = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+  function cycle(p) {
+    if (p < 0.45) return smooth(p / 0.45);
+    if (p < 0.5) return 1;
+    if (p < 0.95) return 1 - smooth((p - 0.5) / 0.45);
+    return 0;
+  }
+
   function draw(now) {
-    const phase = ((now - t0) / 1000 / def.period) * Math.PI * 2;
-    const t = freezeAt ?? (1 - Math.cos(phase)) / 2;
-    const p = poseAt(def, t);
+    const p = (((now - t0) / 1000) / def.period) % 1;
+    const t = freezeAt ?? cycle(p);
+    const q = poseAt(def, t);
 
-    const [e1, w1] = ik(p.N, p.W1, L.ua, L.fa, def.eb[0]);
-    const [e2, w2] = ik(p.N, p.W2, L.ua, L.fa, def.eb[1]);
-    const [k1, f1] = ik(p.P, p.F1, L.th, L.sh, def.kb[0]);
-    const [k2, f2] = ik(p.P, p.F2, L.th, L.sh, def.kb[1]);
+    const [e1, w1] = ik(q.N, q.W1, L.ua, L.fa, def.eb[0]);
+    const [e2, w2] = ik(q.N, q.W2, L.ua, L.fa, def.eb[1]);
+    const [k1, f1] = ik(q.P, q.F1, L.th, L.sh, def.kb[0]);
+    const [k2, f2] = ik(q.P, q.F2, L.th, L.sh, def.kb[1]);
 
-    // Tête dans le prolongement de la colonne (bassin → épaules).
-    const sx = p.N[0] - p.P[0];
-    const sy = p.N[1] - p.P[1];
+    const sx = q.N[0] - q.P[0];
+    const sy = q.N[1] - q.P[1];
     const sl = Math.hypot(sx, sy) || 1;
-    const hx = p.N[0] + (sx / sl) * L.neck;
-    const hy = Math.min(FLOOR - L.headR + 1, p.N[1] + (sy / sl) * L.neck);
+    const nx = q.N[0] + (sx / sl) * 5;
+    const ny = q.N[1] + (sy / sl) * 5;
+    const hx = q.N[0] + (sx / sl) * L.neck;
+    const hy = Math.min(FLOOR - 9, q.N[1] + (sy / sl) * L.neck);
 
-    armNear.setAttribute('points', pts(p.N, e1, w1));
-    armFar.setAttribute('points', pts(p.N, e2, w2));
-    legNear.setAttribute('points', pts(p.P, k1, f1));
-    legFar.setAttribute('points', pts(p.P, k2, f2));
-    torso.setAttribute('x1', p.N[0]); torso.setAttribute('y1', p.N[1]);
-    torso.setAttribute('x2', p.P[0]); torso.setAttribute('y2', p.P[1]);
-    head.setAttribute('cx', hx.toFixed(1)); head.setAttribute('cy', hy.toFixed(1));
-    far.style.display = def.far ? '' : 'none';
+    line(thigh, q.P, k1); line(shin, k1, f1); dot(foot, f1);
+    line(torso, q.P, q.N); line(neck, q.N, [nx, ny]);
+    line(upper, q.N, e1); line(fore, e1, w1); dot(hand, w1);
+    dot(head, [hx, hy]); dot(shine, [hx, hy], -3, -3);
+    line(farThigh, q.P, k2); line(farShin, k2, f2); dot(farFoot, f2);
+    line(farUpper, q.N, e2); line(farFore, e2, w2); dot(farHand, w2);
+    farG.style.display = def.far ? '' : 'none';
+
+    // Ombre centrée sous le corps, plus nette quand le corps est proche du sol.
+    const cx = (q.P[0] + q.N[0] + f1[0]) / 3;
+    const low = Math.max(q.P[1], q.N[1]);
+    shadow.setAttribute('cx', cx.toFixed(1));
+    shadow.setAttribute('opacity', (0.25 + 0.35 * Math.max(0, (low - 40) / (FLOOR - 40))).toFixed(2));
 
     raf = freezeAt == null ? requestAnimationFrame(draw) : 0;
   }

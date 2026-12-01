@@ -3,7 +3,7 @@
 //  2. coche automatiquement les séances de course du planning (km réels),
 //  3. lit le détail des sorties (best efforts + segments), par lots,
 //  4. met à jour les segments suivis (favoris + segments fréquents) et leur KOM.
-// Budget de requêtes par synchro choisi pour rester sous la limite Strava (100 / 15 min).
+// Budget de requêtes par synchro : < 100 (limite Strava par tranche de 15 min).
 import { state, getMeta, setMeta, saveActivities, clearActivities } from '../db.js';
 import { api, parseTime, RateLimitError } from './api.js';
 import { getStrava, saveStrava, isConnected } from './auth.js';
@@ -11,7 +11,7 @@ import { ensureWeek, sessionsOn, linkActivity, addFromStrava } from '../planner.
 import { mondayOf } from '../dates.js';
 
 export const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
-const DETAIL_BUDGET = 45;
+const DETAIL_BUDGET = 75;
 const SEGMENT_BUDGET = 15;
 const SEGMENT_TTL = 7 * 24 * 3600 * 1000;
 const AUTO_SYNC_EVERY = 15 * 60 * 1000;
@@ -185,7 +185,8 @@ async function doSync({ onProgress = () => {} } = {}) {
     await fetchActivities(report, onProgress);
     report.matched = applyToPlan();
     await fetchDetails(report, onProgress);
-    await fetchSegments(report, onProgress);
+    // Tant que l'historique n'est pas entièrement analysé, on garde le budget de requêtes pour les sorties.
+    if (!report.detailsLeft) await fetchSegments(report, onProgress);
   } catch (e) {
     console.warn('Synchro Strava', e);
     report.error = e.message;

@@ -1,20 +1,17 @@
-// Accueil : l'info du jour lisible en 2 secondes.
-import { getMeta } from '../db.js';
-import { todayKey, mondayOf, weekKeys, addDays, weekday, fmtShort, fmtKm, fmtDuration, JOURS } from '../dates.js';
+// Accueil : tout l'essentiel du jour sur un seul écran, sans défiler.
+import { getMeta, setMeta } from '../db.js';
+import { todayKey, mondayOf, weekKeys, addDays, weekday, fmtShort, fmtKm, JOURS } from '../dates.js';
 import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession, setVariant } from '../planner.js';
 import { SUNDAY_VARIANTS, SLOT_LABEL, KM_TARGET } from '../data/program.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
 import { esc, refresh, haptic, toast, ICON_GEAR } from '../ui/components.js';
-import { doneFlow, openMove, openKm, openAdd } from '../ui/session-sheet.js';
-import { getMeta as meta, setMeta } from '../db.js';
-import { isConnected, getStrava } from '../strava/auth.js';
-import { isSyncing } from '../strava/sync.js';
-import { ago } from './perfs.js';
+import { doneFlow, openActions, openAdd } from '../ui/session-sheet.js';
+import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
 
 function connectCard() {
-  if (isConnected() || meta('stravaCardDismissed')) return '';
+  if (isConnected() || getMeta('stravaCardDismissed')) return '';
   return `<div class="card connect-card">
     <div class="sess-ico">🔗</div>
     <div class="sess-main"><b>Connecte Strava</b><div class="sess-detail">Coche auto des sorties, vrais km, records et KOM.</div>
@@ -23,55 +20,64 @@ function connectCard() {
   </div>`;
 }
 
-function sessionCard(s) {
-  const isRun = s.kind === 'run';
-  const tags = [`<span class="tag c">${SLOT_LABEL[s.slot] || ''}</span>`];
-  if (isRun) tags.push(`<span class="tag">${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km</span>`);
-  if (s.optional && s.status === 'planned') tags.push('<span class="tag">facultatif</span>');
-  if (s.stravaId) tags.push('<span class="tag ok">Strava ✓</span>');
-  const detail = s.stravaName && s.stravaName !== s.title ? `${s.detail} · « ${s.stravaName} »` : s.detail;
+// ---------- Séances du jour (lignes compactes) ----------
 
-  const variant = s.variant && s.status !== 'cancelled'
-    ? `<div class="seg">${Object.entries(SUNDAY_VARIANTS).map(([k, v]) =>
-        `<button data-act="variant" data-v="${k}" class="${s.variant === k ? 'on' : ''}">${v.label}</button>`).join('')}</div>`
+function sessionRow(s) {
+  const isRun = s.kind === 'run';
+  const meta = [SLOT_LABEL[s.slot]];
+  if (isRun) meta.push(`${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km`);
+  if (s.status === 'done' && s.stravaId) meta.push('Strava ✓');
+  if (s.kind === 'renfo') meta.push(s.detail.split('·').pop().trim());
+  if (s.optional && s.status === 'planned') meta.push('facultatif');
+  if (s.status === 'cancelled') meta.push('annulée');
+
+  const chip = s.variant && s.status === 'planned'
+    ? `<button class="tr-chip" data-act="variant" aria-label="Changer solo / groupe">${SUNDAY_VARIANTS[s.variant].label} ⇄</button>`
     : '';
 
-  let actions;
-  if (s.status === 'planned') {
-    actions = `<div class="actions">
-      <button class="btn" data-act="move">Décaler</button>
-      ${s.kind === 'renfo' ? `<a class="btn accent" href="#/renfo/${s.renfo}">▶ Guidé</a>` : ''}
-      <button class="btn primary" data-act="done">✓ Fait</button>
-    </div>`;
-  } else if (s.status === 'done') {
-    actions = `<div class="done-line">
-      <span class="ok">✓ Fait${isRun ? ` · ${fmtKm(s.km)} km` : ''}</span>
-      <span>${isRun ? '<button class="btn link" data-act="km">Modifier km</button>' : ''}<button class="btn link" data-act="undo">Annuler</button></span>
-    </div>`;
-  } else {
-    actions = `<div class="done-line"><span class="muted">Séance annulée</span><button class="btn small" data-act="restore">Rétablir</button></div>`;
+  let right;
+  if (s.status === 'cancelled') right = '<button class="tr-btn" data-act="restore" aria-label="Rétablir">↩</button>';
+  else {
+    right = `${s.kind === 'renfo' && s.status === 'planned' ? `<a class="tr-btn play" href="#/renfo/${s.renfo}" aria-label="Lancer en mode guidé">▶</a>` : ''}
+      <button class="tr-check" data-act="toggle" aria-label="${s.status === 'done' ? 'Annuler' : 'Marquer comme faite'}">✓</button>`;
   }
 
-  return `<article class="card sess ${s.kind} ${s.status}" data-id="${s.id}">
-    <div class="sess-head">
-      <div class="sess-ico">${isRun ? '🏃' : '💪'}</div>
-      <div class="sess-main">
-        <div class="sess-title">${esc(s.title)}</div>
-        <div class="sess-detail">${esc(detail)}</div>
-        <div class="sess-meta">${tags.join('')}</div>
-      </div>
+  return `<div class="trow ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}">
+    <span class="tr-ico">${isRun ? '🏃' : '💪'}</span>
+    <div class="tr-main" data-act="menu">
+      <div class="tr-title">${esc(s.title)}</div>
+      <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}</div>
     </div>
-    ${variant}
-    ${actions}
-  </article>`;
+    ${right}
+  </div>`;
 }
 
-function restCard(today) {
-  const sat = weekday(today) === 6;
-  return `<div class="card rest-card">
-    <div class="sess-ico">😌</div>
-    <div class="sess-main"><div class="sess-title">Repos</div><div class="sess-detail">${sat ? 'Rien au programme (famille).' : 'Rien de prévu aujourd’hui.'}</div></div>
-    <button class="btn small" data-act="add">＋ Ajouter</button>
+function todayCard(today, sessions) {
+  if (!sessions.length) {
+    const sat = weekday(today) === 6;
+    return `<div class="card today"><div class="trow rest">
+      <span class="tr-ico">😌</span>
+      <div class="tr-main"><div class="tr-title">Repos</div><div class="tr-meta">${sat ? 'Rien au programme (famille)' : 'Rien de prévu'}</div></div>
+      <button class="tr-btn" data-act="add" aria-label="Ajouter une séance">＋</button>
+    </div></div>`;
+  }
+  return `<div class="card today">${sessions.map(sessionRow).join('')}</div>`;
+}
+
+// ---------- Routine : anneau des 7 derniers jours + pompes + tractions ----------
+
+function ring(today, count) {
+  const R = 40;
+  const C = 2 * Math.PI * R;
+  const seg = C / 7;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const arcs = days.map((k, i) => {
+    const cls = dayValidated(k) ? 'on' : k === today ? 'pending' : 'off';
+    return `<circle class="rg ${cls}" cx="48" cy="48" r="${R}" stroke-dasharray="${(seg - 5).toFixed(2)} ${(C - seg + 5).toFixed(2)}" stroke-dashoffset="${(-i * seg).toFixed(2)}"/>`;
+  }).join('');
+  return `<div class="rt-ring">
+    <svg viewBox="0 0 96 96" aria-hidden="true">${arcs}</svg>
+    <div class="rt-num"><b>${count}</b><small>${count > 1 ? 'jours' : 'jour'}</small></div>
   </div>`;
 }
 
@@ -81,53 +87,45 @@ function routineCard(today) {
   const best = Math.max(bestStreak(), count);
   const ph = phaseInfo(getMeta('pullStart', today), today);
   const lw = lastWeekBest(today);
+  const pulls = d.pullups || 0;
 
   let msg;
-  if (todayOk) msg = count === best && count > 1 ? 'Record égalé ou battu 🏆' : 'Chaîne validée aujourd’hui ✓';
-  else if (count > 0) msg = `Valide aujourd'hui → ${count + 1} jours`;
-  else msg = 'Lance la chaîne aujourd’hui';
+  if (todayOk) msg = count >= best && count > 1 ? '🏆 Record égalé' : '✓ Journée validée';
+  else if (count > 0) msg = `Valide pour passer à ${count + 1}`;
+  else msg = 'Lance la chaîne';
 
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const missing = [!d.pushups && `${PUSHUPS} pompes`, !(d.pullups > 0) && 'tractions'].filter(Boolean);
-
-  return `<article class="card routine">
-    <div class="streak-hero">
-      <div class="streak-num"><span class="fl">🔥</span>${count}</div>
-      <div class="streak-txt"><b>${count > 1 ? 'jours d’affilée' : 'jour d’affilée'}</b><small>${msg}<br>Record : ${best} j · Ne casse pas la chaîne</small></div>
+  return `<article class="card rt ${todayOk ? 'ok' : ''}">
+    <div class="rt-left">
+      ${ring(today, count)}
+      <div class="rt-best">${todayOk ? `<span class="ok">${msg}</span>` : `Record ${best} j`}</div>
     </div>
-    <div class="chain">${days.map((k) => `<span class="${dayValidated(k) ? 'on' : ''} ${k === today ? 'today' : ''}"></span>`).join('')}</div>
-    <div class="chain-labels">${days.map((k) => `<span>${JOURS[weekday(k) - 1].slice(0, 1)}</span>`).join('')}</div>
-
-    <div class="routine-row">
-      <button class="check ${d.pushups ? 'on' : ''}" data-act="pushups" aria-pressed="${d.pushups}">
-        <span class="box">${d.pushups ? '✓' : ''}</span>
-        <span>${PUSHUPS} pompes<small>Sous-maximal, pas à l'échec</small></span>
+    <div class="rt-right">
+      <button class="rt-push ${d.pushups ? 'on' : ''}" data-act="pushups" aria-pressed="${!!d.pushups}">
+        <span class="rt-box">${d.pushups ? '✓' : ''}</span>
+        <span class="rt-txt"><b>${PUSHUPS} pompes</b><small>${d.pushups ? 'Fait' : 'Sous-maximal'}</small></span>
       </button>
-    </div>
-    <div class="routine-row">
-      <div class="pull-txt">
-        <b>Tractions</b>
-        <small>Phase ${ph.n} · sem. ${ph.week} — ${esc(ph.target)}</small>
-        ${lw ? `<small>Meilleur sem. dernière : ${lw} → vise ${lw + 1}</small>` : ''}
-      </div>
-      <div class="stepper">
-        <button data-act="pull-" aria-label="Moins une traction">−</button>
-        <span class="val">${d.pullups || 0}</span>
-        <button data-act="pull+" aria-label="Plus une traction">+</button>
+      <div class="rt-pull ${pulls > 0 ? 'on' : ''}">
+        <span class="rt-txt"><b>Tractions</b><small>Ph. ${ph.n} · ${lw ? `vise ${lw + 1}` : esc(ph.target)}</small></span>
+        <div class="stepper sm">
+          <button data-act="pull-" aria-label="Moins une traction">−</button>
+          <span class="val">${pulls}</span>
+          <button data-act="pull+" aria-label="Plus une traction">+</button>
+        </div>
       </div>
     </div>
-    <div class="routine-status ${todayOk ? 'ok' : ''}">${todayOk ? '✓ Journée validée — la série continue' : `Il reste : ${missing.join(' + ')}`}</div>
   </article>`;
 }
+
+// ---------- Semaine ----------
 
 function dayStatus(k, today) {
   const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
   if (ss.some((s) => s.kind === 'run' && s.status === 'done')) return ['✓', 'run'];
   if (ss.some((s) => s.kind === 'renfo' && s.status === 'done')) return ['✓', 'renfo'];
   if (k === today) return ['●', 'now'];
-  if (!ss.length) return ['repos', 'rest'];
+  if (!ss.length) return ['–', 'rest'];
   if (k < today) return ['–', 'miss'];
-  return [ss.some((s) => s.kind === 'run') ? '🏃' : '·', 'plan'];
+  return ['·', 'plan'];
 }
 
 function weekCard(today) {
@@ -135,14 +133,13 @@ function weekCard(today) {
   const km = weekKm(mon);
   const pct = Math.min(100, (km / KM_TARGET.max) * 100);
   const markPct = (KM_TARGET.min / KM_TARGET.max) * 100;
-  return `<a class="card" href="#/semaine">
+  return `<a class="card wk" href="#/semaine">
     <div class="strip">${weekKeys(mon).map((k, i) => {
       const [sym, cls] = dayStatus(k, today);
-      return `<div class="d ${k === today ? 'today' : ''}"><span class="l">${JOURS[i]}</span><span class="s ${cls}">${sym}</span><span class="dot ${dayValidated(k) ? 'on' : ''}"></span></div>`;
+      return `<div class="d ${k === today ? 'today' : ''}"><span class="l">${JOURS[i].slice(0, 1)}</span><span class="s ${cls}">${sym}</span><span class="dot ${dayValidated(k) ? 'on' : ''}"></span></div>`;
     }).join('')}</div>
-    <div class="km-line"><span>📊 <b>${fmtKm(km)}</b> km course cette semaine</span><span class="muted">obj. ${KM_TARGET.min}-${KM_TARGET.max}</span></div>
+    <div class="km-line"><span><b>${fmtKm(km)}</b> km course</span><span class="muted">obj. ${KM_TARGET.min}-${KM_TARGET.max} km ›</span></div>
     <div class="bar"><i style="width:${pct}%"></i><span class="mark" style="left:${markPct}%"></span></div>
-    <span class="more">${isConnected() ? `<span class="muted-sm">Strava ${isSyncing() ? 'synchro…' : ago(getStrava().lastSync)}</span>` : ''}Ma semaine →</span>
   </a>`;
 }
 
@@ -152,47 +149,40 @@ export function render(el) {
   const sessions = sessionsOn(today);
   const { count } = currentStreak(today);
 
-  el.innerHTML = `
+  el.innerHTML = `<div class="home">
     <header class="topbar">
       <div class="date">${fmtShort(today)}</div>
       <div class="top-right">
-        <span class="streak-pill">🔥 ${count} ${count > 1 ? 'jours' : 'jour'}</span>
+        <span class="streak-pill">🔥 ${count}</span>
         <a class="icon-btn" href="#/reglages" aria-label="Réglages">${ICON_GEAR}</a>
       </div>
     </header>
     ${connectCard()}
     <h2 class="section-title">Aujourd'hui</h2>
-    ${sessions.length ? sessions.map(sessionCard).join('') : restCard(today)}
-    <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails →</a></h2>
+    ${todayCard(today, sessions)}
+    <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails ›</a></h2>
     ${summaryCard(today)}
     <h2 class="section-title">Routine du jour</h2>
     ${routineCard(today)}
-    <h2 class="section-title">Cette semaine</h2>
     ${weekCard(today)}
-  `;
+  </div>`;
 
   el.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;
-    const card = btn.closest('[data-id]');
-    const s = card && getSession(card.dataset.id);
+    const row = btn.closest('[data-id]');
+    const s = row && getSession(row.dataset.id);
 
     switch (act) {
-      case 'done': return doneFlow(s);
-      case 'move': return openMove(s);
-      case 'km': return openKm(s, false);
-      case 'undo': markPlanned(s.id); return refresh();
+      case 'menu': return s && openActions(s);
+      case 'toggle':
+        if (s.status === 'done') { markPlanned(s.id); haptic(10); return refresh(); }
+        return doneFlow(s);
       case 'restore': restoreSession(s.id); return refresh();
-      case 'variant': setVariant(s.id, btn.dataset.v); haptic(10); return refresh();
+      case 'variant': setVariant(s.id, s.variant === 'solo' ? 'groupe' : 'solo'); haptic(10); return refresh();
       case 'add': return openAdd(today);
       case 'dismiss-strava': setMeta('stravaCardDismissed', true); return refresh();
-      case 'feel': {
-        const v = Number(btn.dataset.v);
-        updateDaily(today, { sleepFeel: getDaily(today).sleepFeel === v ? null : v });
-        haptic(12);
-        return refresh();
-      }
       case 'pushups': {
         const before = currentStreak(today).todayOk;
         const d = updateDaily(today, { pushups: !getDaily(today).pushups });

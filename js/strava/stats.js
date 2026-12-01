@@ -12,12 +12,18 @@ export const DISTANCES = [
   { key: 'Marathon', label: 'Marathon', km: 42.195 },
 ];
 
+// L'API Strava nomme les distances « 1k », « 5k », « Half-Marathon »… : on compare
+// sans tenir compte de la casse ni de la ponctuation.
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const BY_NORM = new Map(DISTANCES.map((d) => [norm(d.key), d.key]));
+
 /** Tous les best efforts, regroupés par distance. */
 function effortsByDistance() {
   const map = new Map(DISTANCES.map((d) => [d.key, []]));
   for (const a of state.activities.values()) {
     for (const e of a.bestEfforts || []) {
-      if (map.has(e.name)) map.get(e.name).push({ t: e.t, date: a.date, id: a.id, name: a.name });
+      const key = BY_NORM.get(norm(e.name));
+      if (key) map.get(key).push({ t: e.t, date: a.date, id: a.id, name: a.name });
     }
   }
   return map;

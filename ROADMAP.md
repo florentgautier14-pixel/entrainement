@@ -9,6 +9,16 @@
 - [x] Synthèse **Forme** sur l'accueil + note de la nuit (😫 → 😃).
 - [x] Source : Garmin → Intervals.icu → appli (clé API dans les réglages, synchro auto toutes les 15 min).
 
+## Fait en v3.1 (1er déc. 2026), suite aux retours de test
+
+- [x] Série : réglage « Début de ta série » (jours passés comptés, série réelle depuis le 24/11).
+- [x] Ressenti des nuits retiré : données uniquement.
+- [x] Accueil refait : tout tient sur un écran (séances en lignes compactes, routine avec anneau 7 jours).
+- [x] Renfo : « Terminer la séance plus tôt » (valider ou quitter), aperçu animé de tous les exercices avant de démarrer.
+- [x] Animations : style mannequin (membres d'épaisseur variable, ombre, maintien en fin de mouvement), matériel redessiné.
+- [x] Journal : carte de chaleur des km, total par semaine, stats du mois vs mois précédent, plus longue sortie, meilleure semaine.
+- [x] Perfs : records et top 3 vides corrigés (Strava nomme les distances « 5k » en minuscules).
+
 ## Retours de test (à traiter)
 
 - (rien pour l'instant)

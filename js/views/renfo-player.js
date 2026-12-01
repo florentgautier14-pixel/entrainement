@@ -6,7 +6,7 @@ import { RENFO, buildSteps, totalDuration, blockLines } from '../data/renfo.js';
 import { phaseInfo } from '../data/daily.js';
 import { completeRenfo } from '../planner.js';
 import { createFigure } from '../ui/figures.js';
-import { esc, haptic, toast } from '../ui/components.js';
+import { esc, haptic, toast, openSheet } from '../ui/components.js';
 
 const RING_C = 2 * Math.PI * 52;
 
@@ -62,12 +62,15 @@ export function render(el, letter) {
   let startedAt = 0;
   let timer = 0;
   let fig = null;
+  let previews = [];      // figures de l'aperçu (écran de départ)
 
   const remainAfter = (idx) => steps.slice(idx + 1).reduce((a, s) => a + s.duration, 0);
 
   // ---------- Écrans ----------
   function shell(inner) {
     if (fig) { fig.stop(); fig = null; }
+    previews.forEach((p) => p.stop());
+    previews = [];
     el.innerHTML = `<div class="player">
       <div class="pl-top">
         <button class="icon-btn" data-act="close" aria-label="Quitter">✕</button>
@@ -80,17 +83,27 @@ export function render(el, letter) {
     </div>`;
   }
 
+  /** Écran de départ : aperçu animé de tous les exercices de la séance. */
   function showReady() {
     const lines = blockLines(letter, opts);
-    shell(`<div class="pl-panel">
-      <div class="pl-fig" id="fig"></div>
+    shell(`<div class="pl-ready">
       <h2>${esc(def.title)}</h2>
       <div class="muted">${esc(def.focus)} · ⏱ ${fmtDuration(total)} · ${steps.filter((s) => s.kind === 'work').length} séries</div>
-      <ol>${lines.map((l) => `<li><b>${esc(l.name)}</b> — ${esc(l.what)}</li>`).join('')}</ol>
-      <button class="btn accent renfo pl-big" data-act="start">▶ Démarrer</button>
+      <div class="ex-grid">${lines.map((l, n) => `
+        <div class="ex-card">
+          <div class="ex-fig"></div>
+          <b>${n + 1}. ${esc(l.name)}</b>
+          <span class="ex-what">${esc(l.what)}</span>
+          <small>${esc(l.cue || '')}</small>
+        </div>`).join('')}
+      </div>
+      <div class="pl-sticky"><button class="btn accent renfo pl-big" data-act="start">▶ Démarrer</button></div>
     </div>`);
-    fig = createFigure(el.querySelector('#fig'));
-    fig.set(steps[0].fig);
+    el.querySelectorAll('.ex-fig').forEach((c, n) => {
+      const f = createFigure(c);
+      f.set(lines[n].fig);
+      previews.push(f);
+    });
   }
 
   function showStage() {
@@ -111,7 +124,8 @@ export function render(el, letter) {
         <button class="icon-btn" data-act="prev" aria-label="Étape précédente">⏮</button>
         <button class="btn pl-pause big" data-act="pause" id="pauseBtn">⏸ Pause</button>
         <button class="btn primary big" data-act="next" id="mainBtn">Fini ✓</button>
-      </div>`);
+      </div>
+      <button class="btn link full pl-stop" data-act="close">⏹ Terminer la séance plus tôt</button>`);
     fig = createFigure(el.querySelector('#fig'));
   }
 
@@ -231,17 +245,19 @@ export function render(el, letter) {
     }
   }
 
-  function finish() {
+  function finish(early = false) {
     mode = 'done';
     clearInterval(timer);
     unlockScreen();
-    const real = Math.round((Date.now() - startedAt) / 1000);
+    const real = Math.round((Date.now() - (startedAt || Date.now())) / 1000);
+    const works = steps.filter((s) => s.kind === 'work').length;
+    const done = early ? steps.slice(0, i).filter((s) => s.kind === 'work').length : works;
     beep(784, 0.15); beep(988, 0.15, 0.25, 0.16); beep(1175, 0.4, 0.3, 0.32);
     haptic([100, 60, 100, 60, 300]);
     shell(`<div class="pl-panel" style="text-align:center">
       <div style="font-size:72px">💪</div>
-      <h2>Séance ${letter} terminée !</h2>
-      <p class="muted">Durée réelle : ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
+      <h2>${early ? 'Séance arrêtée' : `Séance ${letter} terminée !`}</h2>
+      <p class="muted">${done}/${works} séries · durée ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
       <button class="btn primary pl-big" data-act="validate" data-real="${real}">✓ Valider la séance</button>
       <button class="btn link" data-act="leave">Fermer sans valider</button>
     </div>`);
@@ -273,10 +289,32 @@ export function render(el, letter) {
     }
     if (act === 'leave') { location.hash = '#/renfo'; return; }
     if (act === 'close') {
-      if ((mode === 'run' || mode === 'pause' || mode === 'countin') && !confirm('Quitter la séance en cours ?')) return;
+      if (mode === 'run' || mode === 'pause') return openStop();
+      if (mode === 'countin') clearInterval(timer);
       location.hash = '#/renfo';
     }
   });
+
+  /** Arrêt en cours de séance : terminer et valider, reprendre, ou quitter. */
+  function openStop() {
+    const wasRunning = mode === 'run';
+    if (wasRunning) togglePause();
+    const works = steps.filter((s) => s.kind === 'work').length;
+    const done = steps.slice(0, i).filter((s) => s.kind === 'work').length;
+    const elapsed = Math.round((Date.now() - startedAt) / 1000);
+    openSheet(`
+      <h3>Arrêter la séance ?</h3>
+      <div class="sub">${done}/${works} séries faites · ${fmtDuration(elapsed)}</div>
+      <button class="opt" data-a="finish"><span class="oi">✓</span>Terminer et valider la séance</button>
+      <button class="opt" data-a="resume"><span class="oi">▶</span>Reprendre</button>
+      <button class="opt danger" data-a="quit"><span class="oi">✕</span>Quitter sans valider</button>`,
+    (a, _el, sh) => {
+      sh.close();
+      if (a === 'finish') finish(true);
+      else if (a === 'quit') location.hash = '#/renfo';
+      else if (a === 'resume' && wasRunning && mode === 'pause') togglePause();
+    });
+  }
 
   const onVisible = () => {
     if (document.visibilityState === 'visible' && (mode === 'run' || mode === 'countin')) { lockScreen(); tick(); }
@@ -289,6 +327,7 @@ export function render(el, letter) {
     clearInterval(timer);
     unlockScreen();
     if (fig) fig.stop();
+    previews.forEach((p) => p.stop());
     document.removeEventListener('visibilitychange', onVisible);
   };
 }

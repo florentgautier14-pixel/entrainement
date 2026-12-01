@@ -2,7 +2,7 @@
 // (course, renfo, routine) avec un code couleur et les km de course.
 // Avant le début du suivi, les sorties Strava remplissent l'historique.
 import { state, getMeta } from '../db.js';
-import { todayKey, toKey, fromKey, addDays, weekday, mondayOf, fmtShort, fmtKm, fmtDuration, JOURS } from '../dates.js';
+import { todayKey, toKey, fromKey, addDays, weekday, mondayOf, fmtShort, fmtKm, fmtDuration, JOURS, MOIS } from '../dates.js';
 import { sessionsOn } from '../planner.js';
 import { isValidated } from '../streak.js';
 import { esc, openSheet } from '../ui/components.js';
@@ -56,15 +56,18 @@ function shiftMonth(ym, delta) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function cell(k, info, today) {
-  const future = k > today;
-  const cls = ['cal-d', info.ran ? 'ran' : '', k === today ? 'today' : '', future ? 'future' : ''].join(' ');
-  return `<button class="${cls}" data-day="${k}">
-    <span class="cal-n">${fromKey(k).getDate()}</span>
-    <span class="cal-km">${info.km ? fmtKm(info.km) : ''}</span>
-    <span class="cal-dots">
-      <i class="${info.ran ? 'run' : ''}"></i><i class="${info.renfo ? 'renfo' : ''}"></i><i class="${info.routine ? 'flame' : ''}"></i>
-    </span>
+// Intensité de la case selon les km courus (une seule teinte, du clair au foncé).
+const heat = (km) => (km ? Math.min(1, km / 16) : 0);
+
+function cell(k, info, today, inMonth) {
+  if (!inMonth) return '<span class="jc out"></span>';
+  const h = heat(info.km);
+  const style = h ? ` style="--h:${(0.18 + 0.62 * h).toFixed(2)}"` : '';
+  const cls = ['jc', info.ran ? 'ran' : '', k === today ? 'today' : '', k > today ? 'future' : ''].join(' ');
+  return `<button class="${cls}" data-day="${k}"${style}>
+    <span class="jc-n">${fromKey(k).getDate()}</span>
+    <span class="jc-km">${info.km ? fmtKm(info.km) : ''}</span>
+    <span class="jc-tags"><i class="${info.renfo ? 'renfo' : ''}"></i><i class="${info.routine ? 'flame' : ''}"></i></span>
   </button>`;
 }
 
@@ -97,45 +100,80 @@ function openDay(k, idx) {
   });
 }
 
+function monthTotals(ym, idx, today) {
+  const days = monthDays(ym);
+  const infos = days.map((k) => dayInfo(k, idx));
+  const past = days.filter((k) => k <= today);
+  let longest = null;
+  infos.forEach((inf, n) => {
+    [...inf.runs.map((s) => ({ km: Number(s.km) || 0, name: s.stravaName || s.title })), ...inf.extraRuns.map((a) => ({ km: a.km, name: a.name }))]
+      .forEach((r) => { if (!longest || r.km > longest.km) longest = { ...r, date: days[n] }; });
+  });
+  return {
+    km: infos.reduce((t, i) => t + i.km, 0),
+    runs: infos.reduce((t, i) => t + i.runs.length + i.extraRuns.length, 0),
+    renfos: infos.reduce((t, i) => t + i.renfos.length, 0),
+    routine: past.filter((k, n) => infos[days.indexOf(k)].routine).length,
+    elapsed: past.length,
+    longest,
+  };
+}
+
 export function render(el) {
   const today = todayKey();
   if (!month) month = today.slice(0, 7);
   const idx = buildIndex();
   const days = monthDays(month);
-  const infos = new Map(days.map((k) => [k, dayInfo(k, idx)]));
+  const infos = new Map();
   const [y, m] = month.split('-').map(Number);
-  const offset = weekday(days[0]) - 1;
-
-  const past = days.filter((k) => k <= today);
-  const totalKm = days.reduce((t, k) => t + infos.get(k).km, 0);
-  const runs = days.reduce((t, k) => t + infos.get(k).runs.length + infos.get(k).extraRuns.length, 0);
-  const renfos = days.reduce((t, k) => t + infos.get(k).renfos.length, 0);
-  const routineDays = past.filter((k) => infos.get(k).routine).length;
+  const tot = monthTotals(month, idx, today);
+  const prev = monthTotals(shiftMonth(month, -1), idx, today);
+  const kmDelta = tot.km - prev.km;
   const isCurrent = month === today.slice(0, 7);
 
+  // Semaines complètes (lundi → dimanche) qui couvrent le mois.
+  const first = mondayOf(days[0]);
+  const last = addDays(mondayOf(days[days.length - 1]), 6);
+  const rows = [];
+  for (let mon = first; mon <= last; mon = addDays(mon, 7)) {
+    const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+    week.forEach((k) => infos.set(k, dayInfo(k, idx)));
+    const wkKm = week.reduce((t, k) => t + infos.get(k).km, 0);
+    rows.push(`${week.map((k) => cell(k, infos.get(k), today, k.slice(0, 7) === month)).join('')}
+      <span class="jc sum ${wkKm ? 'on' : ''}">${wkKm ? fmtKm(wkKm) : '–'}</span>`);
+  }
+  const bestWeek = Math.max(0, ...rows.map((_, n) => {
+    const mon = addDays(first, n * 7);
+    return Array.from({ length: 7 }, (_, i) => infos.get(addDays(mon, i)).km).reduce((a, b) => a + b, 0);
+  }));
+
   el.innerHTML = `
-    <div class="wk-head">
+    <div class="j-head">
       <button class="icon-btn" data-act="prev" aria-label="Mois précédent">‹</button>
-      <div class="wk-title"><b>${MOIS_LONG[m - 1]} ${y}</b><small>${fmtKm(totalKm)} km · ${runs} sortie${runs > 1 ? 's' : ''} · ${renfos} renfo</small></div>
+      <div class="j-title"><b>${MOIS_LONG[m - 1]}</b><span>${y}</span></div>
       <button class="icon-btn" data-act="next" aria-label="Mois suivant">›</button>
     </div>
     ${isCurrent ? '' : '<button class="btn small full" data-act="now" style="margin-bottom:10px">Revenir à ce mois-ci</button>'}
 
-    <div class="card cal" id="cal">
-      <div class="cal-h">${JOURS.map((j) => `<span>${j.slice(0, 1)}</span>`).join('')}</div>
-      <div class="cal-g">
-        ${'<span></span>'.repeat(offset)}
-        ${days.map((k) => cell(k, infos.get(k), today)).join('')}
-      </div>
-      <div class="cal-legend">
-        <span><i class="run"></i>Course</span><span><i class="renfo"></i>Renfo</span><span><i class="flame"></i>Routine</span><span class="muted">chiffre = km</span>
+    <div class="j-stats">
+      <div class="js run"><small>Course</small><b>${fmtKm(tot.km)}<span> km</span></b><em class="${kmDelta >= 0 ? 'up' : 'down'}">${prev.km || tot.km ? `${kmDelta >= 0 ? '↑' : '↓'} ${fmtKm(Math.abs(kmDelta))} km vs ${MOIS[(m + 10) % 12]}` : '&nbsp;'}</em></div>
+      <div class="js"><small>Sorties</small><b>${tot.runs}</b><em>&nbsp;</em></div>
+      <div class="js renfo"><small>Renfos</small><b>${tot.renfos}</b><em>&nbsp;</em></div>
+      <div class="js flame"><small>Routine</small><b>${tot.routine}<span>/${tot.elapsed || days.length}</span></b><em>&nbsp;</em></div>
+    </div>
+
+    <div class="card jcal" id="cal">
+      <div class="jg jg-h">${JOURS.map((j) => `<span>${j.slice(0, 1)}</span>`).join('')}<span>Σ km</span></div>
+      <div class="jg">${rows.join('')}</div>
+      <div class="j-legend">
+        <span class="j-scale">0 <i style="--h:.18"></i><i style="--h:.4"></i><i style="--h:.6"></i><i style="--h:.8"></i> 16+ km</span>
+        <span><i class="renfo"></i>Renfo</span><span><i class="flame"></i>Routine</span>
       </div>
     </div>
 
-    <div class="stats3">
-      <div class="card"><small>Km course</small><b>${fmtKm(totalKm)}</b></div>
-      <div class="card"><small>Renfos</small><b>${renfos}</b></div>
-      <div class="card"><small>Routine</small><b>${routineDays}<span class="muted">/${past.length || days.length}</span></b></div>
+    <div class="j-facts">
+      ${tot.longest ? `<div><span>🏔️</span><div><small>Plus longue sortie</small><b>${fmtKm(tot.longest.km)} km</b><small>${esc(tot.longest.name)} · ${fmtShort(tot.longest.date)}</small></div></div>` : ''}
+      ${bestWeek ? `<div><span>📈</span><div><small>Meilleure semaine</small><b>${fmtKm(bestWeek)} km</b></div></div>` : ''}
     </div>
     <p class="hint">Touche un jour pour le détail · glisse à gauche / droite pour changer de mois.</p>
   `;

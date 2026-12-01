@@ -2,6 +2,7 @@
 import { getMeta, setMeta, exportData, importData } from '../db.js';
 import { todayKey } from '../dates.js';
 import { phaseInfo } from '../data/daily.js';
+import { fillStreakFrom } from '../streak.js';
 import { refresh, toast, esc } from '../ui/components.js';
 import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect } from '../strava/auth.js';
 import { sync, isSyncing, resetSync } from '../strava/sync.js';
@@ -106,6 +107,13 @@ export function render(el) {
     <h2 class="section-title">Programme</h2>
     <div class="card">
       <div class="field">
+        <div class="fl-l">Début de ta série pompes + tractions<small>Si ta série a commencé avant l'appli : les jours jusqu'à hier seront comptés comme faits</small></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input type="date" id="streakStart" value="${getMeta('streakStart', '')}" max="${today}">
+          <button class="btn small" data-act="streak-fill">OK</button>
+        </div>
+      </div>
+      <div class="field">
         <div class="fl-l">Début de la progression tractions<small>Aujourd'hui : phase ${ph.n} (${ph.title}), semaine ${ph.week}</small></div>
         <input type="date" id="pullStart" value="${pullStart}" max="${today}">
       </div>
@@ -140,13 +148,23 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v2.0</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.1</p>
   `;
 
   el.querySelector('#pullStart').addEventListener('change', (e) => {
     if (!e.target.value) return;
     setMeta('pullStart', e.target.value);
     toast('Date de début enregistrée');
+    refresh();
+  });
+
+  el.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-act="streak-fill"]')) return;
+    const start = el.querySelector('#streakStart').value;
+    if (!start) return toast('Choisis la date de début de ta série.');
+    setMeta('streakStart', start);
+    const n = fillStreakFrom(start, today);
+    toast(n ? `Série mise à jour ✓ ${n} jour${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}` : 'Ces jours étaient déjà comptés ✓');
     refresh();
   });
 

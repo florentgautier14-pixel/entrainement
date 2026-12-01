@@ -60,7 +60,7 @@ js/views/            accueil, semaine, renfo, lecteur guidé, réglages
   non prévues, ignore vélo / elliptique. Première synchro : depuis le 1er janvier de l'an dernier.
 - Perfs : records par distance (best efforts Strava + saisie manuelle), top 3 de l'année,
   segments favoris ⭐ + segments courus souvent, avec écart au KOM (« à portée » ≤ 5 %).
-- Limite Strava : 100 requêtes / 15 min. L'analyse détaillée des sorties se fait par lots de 45.
+- Limite Strava : 100 requêtes / 15 min. L'analyse détaillée des sorties se fait par lots de 75 (segments rafraîchis une fois l'historique analysé).
 
 Fichiers : `js/strava/auth.js` (OAuth + jetons), `api.js`, `sync.js`, `stats.js`, `js/views/perfs.js`.
 

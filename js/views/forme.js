@@ -3,7 +3,6 @@
 import { todayKey, addDays, mondayOf, fmtDayMonth } from '../dates.js';
 import { METRICS, periodStats, weekly, latest, hrvStatus, hrvBand, trendClass, fmtDelta, fmtHours } from '../health/stats.js';
 import { isHealthConnected, getIntervals, syncHealth, isHealthSyncing } from '../health/intervals.js';
-import { getDaily } from '../streak.js';
 import { chart, attachTooltips } from '../ui/chart.js';
 import { esc, refresh, toast } from '../ui/components.js';
 import { ago } from './perfs.js';
@@ -13,18 +12,11 @@ let period = 28;
 
 const SECTIONS = [
   { title: 'Récupération', keys: ['hrv', 'restingHR'] },
-  { title: 'Sommeil', keys: ['sleepScore', 'sleepSecs', 'sleepFeel'] },
+  { title: 'Sommeil', keys: ['sleepScore', 'sleepSecs'] },
   { title: 'Activité', keys: ['steps', 'floorsClimbed'] },
   { title: 'Condition', keys: ['vo2max'] },
 ];
 
-export const FEELS = [
-  [1, '😫', 'Très mauvaise'],
-  [2, '😕', 'Mauvaise'],
-  [3, '😐', 'Moyenne'],
-  [4, '🙂', 'Bonne'],
-  [5, '😃', 'Excellente'],
-];
 
 const fmtVal = (key, v) => (v == null ? '—' : `${METRICS[key].fmt(v)}${METRICS[key].unit}`);
 
@@ -88,7 +80,7 @@ export function render(el) {
     ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
     <div class="seg run" style="margin:4px 0 0">${PERIODS.map(([d, l]) => `<button data-act="period" data-v="${d}" class="${period === d ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${body}
-    <p class="hint">Touche un graphique pour lire une valeur. Le ressenti du sommeil se note sur l'accueil.</p>
+    <p class="hint">Touche un graphique pour lire une valeur.</p>
   `;
 
   attachTooltips(el, registry);
@@ -107,7 +99,7 @@ export function render(el) {
   });
 }
 
-// ---------- Synthèse pour l'accueil ----------
+// ---------- Synthèse pour l'accueil (compacte, données uniquement) ----------
 
 function tile(key, value, sub, cls = '') {
   const m = METRICS[key];
@@ -122,17 +114,8 @@ function dayCounter(key, today) {
 }
 
 export function summaryCard(today) {
-  const feel = getDaily(today).sleepFeel || 0;
-  const rating = `<div class="feel-row">
-    <span>Ta nuit ?</span>
-    <div class="feel-btns">${FEELS.map(([v, emo, label]) => `<button data-act="feel" data-v="${v}" class="${feel === v ? 'on' : ''}" aria-label="${label}" title="${label}">${emo}</button>`).join('')}</div>
-  </div>`;
-
   if (!isHealthConnected()) {
-    return `<div class="card forme-card">
-      <a class="forme-connect" href="#/reglages">⌚ Connecte Intervals.icu pour voir ton sommeil, ta VFC, ta FC repos, tes pas… →</a>
-      ${rating}
-    </div>`;
+    return `<a class="card forme-card forme-connect" href="#/reglages">⌚ Connecte Intervals.icu (Garmin) : sommeil, VFC, FC repos, pas, étages, VO2max →</a>`;
   }
 
   const sleep = latest('sleepScore', today, 1);
@@ -148,15 +131,12 @@ export function summaryCard(today) {
   const steps = dayCounter('steps', today);
   const floors = dayCounter('floorsClimbed', today);
 
-  return `<div class="card forme-card">
-    <a class="forme-grid" href="#/forme">
-      ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : (dur ? fmtHours(dur.v) : '—'), sleep && dur ? fmtHours(dur.v) : '')}
-      ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', st.label, `st-${st.cls}`)}
-      ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
-      ${tile('steps', steps.v, steps.sub)}
-      ${tile('floorsClimbed', floors.v, floors.sub)}
-      ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? `${fmtDelta('vo2max', vo2Delta)} / 3 mois` : '', trendClass('vo2max', vo2Delta))}
-    </a>
-    ${rating}
-  </div>`;
+  return `<a class="card forme-card forme-grid" href="#/forme">
+    ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : (dur ? fmtHours(dur.v) : '—'), sleep && dur ? fmtHours(dur.v) : '')}
+    ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', st.label, `st-${st.cls}`)}
+    ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
+    ${tile('steps', steps.v, steps.sub)}
+    ${tile('floorsClimbed', floors.v, floors.sub)}
+    ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? `${fmtDelta('vo2max', vo2Delta)} / 3 mois` : '', trendClass('vo2max', vo2Delta))}
+  </a>`;
 }

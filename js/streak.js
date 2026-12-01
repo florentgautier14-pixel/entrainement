@@ -2,7 +2,8 @@
 import { state, saveDaily } from './db.js';
 import { addDays } from './dates.js';
 
-export const isValidated = (d) => !!d && !!d.pushups && (d.pullups || 0) > 0;
+// filled = jour saisi a posteriori (série commencée avant l'installation de l'appli).
+export const isValidated = (d) => !!d && !!d.pushups && ((d.pullups || 0) > 0 || !!d.filled);
 export const dayValidated = (key) => isValidated(state.daily.get(key));
 
 export function getDaily(key) {
@@ -28,6 +29,21 @@ export function currentStreak(today) {
     k = addDays(k, -1);
   }
   return { count, todayOk };
+}
+
+/**
+ * Marque comme validés les jours de `start` à hier qui ne le sont pas encore
+ * (série commencée avant l'appli). Retourne le nombre de jours complétés.
+ */
+export function fillStreakFrom(start, today) {
+  let n = 0;
+  for (let k = start; k < today; k = addDays(k, 1)) {
+    if (!dayValidated(k)) {
+      updateDaily(k, { pushups: true, filled: true });
+      n++;
+    }
+  }
+  return n;
 }
 
 export function bestStreak() {
