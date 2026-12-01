@@ -1,0 +1,162 @@
+// Forme : sommeil, récupération (VFC, FC repos), activité (pas, étages), VO2max,
+// sur 4 semaines / 6 mois / 1 an. + synthèse pour l'accueil.
+import { todayKey, addDays, mondayOf, fmtDayMonth } from '../dates.js';
+import { METRICS, periodStats, weekly, latest, hrvStatus, hrvBand, trendClass, fmtDelta, fmtHours } from '../health/stats.js';
+import { isHealthConnected, getIntervals, syncHealth, isHealthSyncing } from '../health/intervals.js';
+import { getDaily } from '../streak.js';
+import { chart, attachTooltips } from '../ui/chart.js';
+import { esc, refresh, toast } from '../ui/components.js';
+import { ago } from './perfs.js';
+
+const PERIODS = [[28, '4 sem.'], [182, '6 mois'], [365, '1 an']];
+let period = 28;
+
+const SECTIONS = [
+  { title: 'Récupération', keys: ['hrv', 'restingHR'] },
+  { title: 'Sommeil', keys: ['sleepScore', 'sleepSecs', 'sleepFeel'] },
+  { title: 'Activité', keys: ['steps', 'floorsClimbed'] },
+  { title: 'Condition', keys: ['vo2max'] },
+];
+
+export const FEELS = [
+  [1, '😫', 'Très mauvaise'],
+  [2, '😕', 'Mauvaise'],
+  [3, '😐', 'Moyenne'],
+  [4, '🙂', 'Bonne'],
+  [5, '😃', 'Excellente'],
+];
+
+const fmtVal = (key, v) => (v == null ? '—' : `${METRICS[key].fmt(v)}${METRICS[key].unit}`);
+
+function relDay(date, today) {
+  if (date === today) return 'aujourd’hui';
+  if (date === addDays(today, -1)) return 'hier';
+  return fmtDayMonth(date);
+}
+
+// ---------- Écran Forme ----------
+
+function metricCard(key, today, registry) {
+  const m = METRICS[key];
+  const st = periodStats(key, today, period);
+  const isWeekly = period > 31;
+  const pts = isWeekly ? weekly(st.cur) : st.cur;
+  const from = isWeekly ? mondayOf(st.from) : st.from;
+  const last = latest(key, today, key === 'vo2max' ? 90 : 3);
+  const band = key === 'hrv' ? hrvBand(today) : null;
+  const status = key === 'hrv' ? hrvStatus(today) : null;
+
+  const c = chart({
+    points: pts, from, to: today, color: m.color, bars: !!m.bars, band,
+    step: isWeekly ? 7 : 1, fmt: (v) => fmtVal(key, v), height: 120,
+    axisFmt: (v) => (key === 'steps' && v >= 1000 ? `${String(Math.round(v / 100) / 10).replace('.', ',')}k` : String(m.fmt(v))),
+  });
+  if (c.data) registry.push(c.data);
+
+  return `<div class="card metric">
+    <div class="mt-head">
+      <span class="mt-ico">${m.icon}</span><b>${m.label}</b>
+      ${status ? `<span class="tag ${status.cls}">${status.label}</span>` : ''}
+    </div>
+    <div class="mt-vals">
+      <div><small>Dernière</small><b>${last ? fmtVal(key, last.v) : '—'}</b><small>${last ? relDay(last.date, today) : ''}</small></div>
+      <div><small>Moyenne ${PERIODS.find((p) => p[0] === period)[1]}</small><b>${fmtVal(key, st.avg)}</b><small>${pts.length ? `${st.cur.length} jours` : ''}</small></div>
+      <div><small>vs période préc.</small><b class="trend ${trendClass(key, st.delta)}">${st.delta == null ? '—' : fmtDelta(key, st.delta)}</b></div>
+    </div>
+    ${c.html}
+    ${band ? `<p class="mt-note">Zone ombrée : ta zone normale de VFC (60 derniers jours)${isWeekly ? ' · moyenne par semaine' : ''}</p>` : isWeekly ? '<p class="mt-note">Moyenne par semaine</p>' : ''}
+  </div>`;
+}
+
+export function render(el) {
+  const today = todayKey();
+  const connected = isHealthConnected();
+  const s = getIntervals();
+  const registry = [];
+
+  const body = SECTIONS.map((sec) => `
+    <h2 class="section-title">${sec.title}</h2>
+    ${sec.keys.map((k) => metricCard(k, today, registry)).join('')}`).join('');
+
+  el.innerHTML = `
+    <div class="wk-head">
+      <a class="icon-btn" href="#/" aria-label="Retour">‹</a>
+      <div class="wk-title"><b>Forme</b><small>${connected ? `Garmin via Intervals.icu · ${isHealthSyncing() ? 'synchro…' : ago(s.lastSync)}` : 'Non connecté'}</small></div>
+      ${connected ? `<button class="icon-btn" data-act="sync" aria-label="Synchroniser" ${isHealthSyncing() ? 'disabled' : ''}>↻</button>` : '<span style="width:42px"></span>'}
+    </div>
+    ${connected ? '' : `<a class="card connect-card" href="#/reglages"><div class="sess-ico">⌚</div><div class="sess-main"><b>Connecte Intervals.icu</b><div class="sess-detail">Pour récupérer sommeil, VFC, FC repos, pas, étages et VO2max de ta montre Garmin.</div></div></a>`}
+    ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
+    <div class="seg run" style="margin:4px 0 0">${PERIODS.map(([d, l]) => `<button data-act="period" data-v="${d}" class="${period === d ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${body}
+    <p class="hint">Touche un graphique pour lire une valeur. Le ressenti du sommeil se note sur l'accueil.</p>
+  `;
+
+  attachTooltips(el, registry);
+
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'period') { period = Number(b.dataset.v); return refresh(); }
+    if (b.dataset.act === 'sync') {
+      const p = syncHealth();
+      refresh();
+      const r = await p;
+      toast(r.error || `Forme à jour ✓ (${r.count} jours)`);
+      refresh();
+    }
+  });
+}
+
+// ---------- Synthèse pour l'accueil ----------
+
+function tile(key, value, sub, cls = '') {
+  const m = METRICS[key];
+  return `<div class="ft"><span class="ft-l">${m.icon} ${m.short}</span><b>${value}</b><small class="${cls}">${sub || '&nbsp;'}</small></div>`;
+}
+
+function dayCounter(key, today) {
+  const t = latest(key, today, 0);
+  if (t) return { v: METRICS[key].fmt(t.v), sub: 'aujourd’hui' };
+  const y = latest(key, addDays(today, -1), 0);
+  return y ? { v: METRICS[key].fmt(y.v), sub: 'hier' } : { v: '—', sub: '' };
+}
+
+export function summaryCard(today) {
+  const feel = getDaily(today).sleepFeel || 0;
+  const rating = `<div class="feel-row">
+    <span>Ta nuit ?</span>
+    <div class="feel-btns">${FEELS.map(([v, emo, label]) => `<button data-act="feel" data-v="${v}" class="${feel === v ? 'on' : ''}" aria-label="${label}" title="${label}">${emo}</button>`).join('')}</div>
+  </div>`;
+
+  if (!isHealthConnected()) {
+    return `<div class="card forme-card">
+      <a class="forme-connect" href="#/reglages">⌚ Connecte Intervals.icu pour voir ton sommeil, ta VFC, ta FC repos, tes pas… →</a>
+      ${rating}
+    </div>`;
+  }
+
+  const sleep = latest('sleepScore', today, 1);
+  const dur = latest('sleepSecs', today, 1);
+  const hrv = latest('hrv', today, 1);
+  const st = hrvStatus(today);
+  const rhr = latest('restingHR', today, 2);
+  const rhrAvg = periodStats('restingHR', today, 28).avg;
+  const rhrDelta = rhr && rhrAvg ? rhr.v - rhrAvg : null;
+  const vo2 = latest('vo2max', today, 90);
+  const vo2Prev = latest('vo2max', addDays(today, -90), 30);
+  const vo2Delta = vo2 && vo2Prev ? vo2.v - vo2Prev.v : null;
+  const steps = dayCounter('steps', today);
+  const floors = dayCounter('floorsClimbed', today);
+
+  return `<div class="card forme-card">
+    <a class="forme-grid" href="#/forme">
+      ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : (dur ? fmtHours(dur.v) : '—'), sleep && dur ? fmtHours(dur.v) : '')}
+      ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', st.label, `st-${st.cls}`)}
+      ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
+      ${tile('steps', steps.v, steps.sub)}
+      ${tile('floorsClimbed', floors.v, floors.sub)}
+      ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? `${fmtDelta('vo2max', vo2Delta)} / 3 mois` : '', trendClass('vo2max', vo2Delta))}
+    </a>
+    ${rating}
+  </div>`;
+}

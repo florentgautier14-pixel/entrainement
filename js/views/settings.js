@@ -6,8 +6,35 @@ import { refresh, toast, esc } from '../ui/components.js';
 import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect } from '../strava/auth.js';
 import { sync, isSyncing, resetSync } from '../strava/sync.js';
 import { ago } from './perfs.js';
+import { getIntervals, saveIntervals, isHealthConnected, testKey, syncHealth, isHealthSyncing, resetHealth, disconnectHealth } from '../health/intervals.js';
 
 let editing = false;
+
+function healthSection() {
+  if (!isHealthConnected()) {
+    return `<div class="card guide">
+      <b>Relier ta montre Garmin (via Intervals.icu)</b>
+      <ol>
+        <li>Sur <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> (compte relié à Garmin Connect), descends tout en bas jusqu'à <b>Developer Settings</b>.</li>
+        <li>Clique sur <b>Generate</b> (ou affiche la clé existante) à côté de <b>API Key</b>, puis copie-la.</li>
+        <li>Colle-la ci-dessous. L'identifiant d'athlète n'est pas nécessaire.</li>
+      </ol>
+      <div class="field"><div class="fl-l">Clé API</div><input type="password" id="ivKey" placeholder="clé Intervals.icu" autocomplete="off"></div>
+      <button class="btn flame full" data-act="iv-save" style="margin-top:10px">Enregistrer et tester</button>
+      <p class="hint" style="margin:12px 0 0">🔒 La clé reste sur ce téléphone, n'est envoyée qu'à intervals.icu et n'est jamais incluse dans les exports. Elle donne accès à tes données Intervals.icu : si besoin, régénère-la sur leur site.</p>
+    </div>`;
+  }
+  const s = getIntervals();
+  return `<div class="card">
+    <div class="fl-l">✅ Intervals.icu connecté<small id="ivStatus">${isHealthSyncing() ? 'Synchro en cours…' : `Dernière synchro : ${ago(s.lastSync)}`}</small></div>
+    ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
+    <div class="actions">
+      <button class="btn" data-act="iv-sync" ${isHealthSyncing() ? 'disabled' : ''}>↻ Synchroniser</button>
+      <button class="btn" data-act="iv-disc">Déconnecter</button>
+    </div>
+    <button class="btn link full" data-act="iv-reset">Tout re-télécharger depuis zéro</button>
+  </div>`;
+}
 
 function stravaGuide() {
   const s = getStrava();
@@ -101,6 +128,9 @@ export function render(el) {
     <h2 class="section-title">Strava</h2>
     ${stravaSection()}
 
+    <h2 class="section-title">Forme (Garmin)</h2>
+    ${healthSection()}
+
     <h2 class="section-title">Sauvegarde</h2>
     <div class="card">
       <p class="muted" style="margin:0 0 12px;font-size:14px">Les données sont stockées uniquement sur ce téléphone. Exporte de temps en temps un fichier de sauvegarde.</p>
@@ -163,6 +193,48 @@ export function render(el) {
       return runSync();
     }
   });
+
+  // ----- Intervals.icu (forme) -----
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !b.dataset.act.startsWith('iv-')) return;
+    const act = b.dataset.act;
+    if (act === 'iv-save') {
+      const key = el.querySelector('#ivKey').value.trim();
+      if (key.length < 10) return toast('La clé API semble incomplète.');
+      b.disabled = true;
+      b.textContent = 'Test en cours…';
+      try {
+        await testKey(key);
+      } catch (err) {
+        b.disabled = false;
+        b.textContent = 'Enregistrer et tester';
+        return toast(err.message);
+      }
+      saveIntervals({ apiKey: key, lastSync: 0, lastDate: null, lastError: null });
+      toast('Clé valide ✓ Récupération de l’historique…');
+      return runHealthSync();
+    }
+    if (act === 'iv-sync') return runHealthSync();
+    if (act === 'iv-disc') {
+      if (!confirm('Déconnecter Intervals.icu ? Les données déjà récupérées restent.')) return;
+      disconnectHealth();
+      return refresh();
+    }
+    if (act === 'iv-reset') {
+      if (!confirm('Effacer les données de forme et tout re-télécharger ?')) return;
+      await resetHealth();
+      return runHealthSync();
+    }
+  });
+
+  async function runHealthSync() {
+    const p = syncHealth();
+    refresh();
+    const r = await p;
+    toast(r.error || `Forme à jour ✓ (${r.count} jours récupérés)`);
+    refresh();
+  }
 
   async function runSync() {
     const p = sync({ onProgress: (m) => { const s = document.querySelector('#stStatus'); if (s) s.textContent = m; } });

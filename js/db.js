@@ -3,8 +3,10 @@
 // en base. Les vues lisent donc l'état de façon synchrone.
 
 const DB_NAME = 'entrainement';
-const DB_VERSION = 2;
-const STORES = ['sessions', 'daily', 'meta', 'logs', 'activities'];
+const DB_VERSION = 3;
+const STORES = ['sessions', 'daily', 'meta', 'logs', 'activities', 'wellness'];
+// Réglages contenant des secrets : jamais exportés, conservés lors d'un import.
+const SECRET_META = ['strava', 'intervals'];
 
 let db = null;
 
@@ -14,6 +16,7 @@ export const state = {
   meta: new Map(),       // clé -> valeur (réglages, semaines générées, Strava…)
   logs: [],              // historique des séances de renfo guidées
   activities: new Map(), // id Strava -> activité (copie locale)
+  wellness: new Map(),   // 'YYYY-MM-DD' -> données forme (Intervals.icu / Garmin)
 };
 
 function openDB() {
@@ -26,6 +29,7 @@ function openDB() {
       if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
       if (!d.objectStoreNames.contains('logs')) d.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });
       if (!d.objectStoreNames.contains('activities')) d.createObjectStore('activities', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('wellness')) d.createObjectStore('wellness', { keyPath: 'date' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -58,7 +62,8 @@ function write(store, op, value) {
   }).catch(() => {});
 }
 
-function hydrate([sessions, daily, meta, logs, activities]) {
+function hydrate([sessions, daily, meta, logs, activities, wellness]) {
+  state.wellness = new Map(wellness.map((w) => [w.date, w]));
   state.sessions = new Map(sessions.map((s) => [s.id, s]));
   state.daily = new Map(daily.map((d) => [d.date, d]));
   state.meta = new Map(meta.map((m) => [m.key, m.value]));
@@ -111,35 +116,46 @@ export function clearActivities() {
   return write('activities', 'clear');
 }
 
+export function saveWellness(list) {
+  if (!list.length) return Promise.resolve();
+  list.forEach((w) => state.wellness.set(w.date, { ...(state.wellness.get(w.date) || {}), ...w }));
+  return write('wellness', 'putMany', list.map((w) => state.wellness.get(w.date)));
+}
+
+export function clearWellness() {
+  state.wellness = new Map();
+  return write('wellness', 'clear');
+}
+
 // ---------- Sauvegarde / restauration ----------
-// Les activités Strava ne sont pas exportées (on les re-synchronise),
-// ni les identifiants / jetons Strava (secrets).
+// Les activités Strava et les données de forme ne sont pas exportées (on les
+// re-synchronise), ni les identifiants / jetons (secrets).
 
 export function exportData() {
   return {
     app: 'entrainement',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     sessions: [...state.sessions.values()],
     daily: [...state.daily.values()],
-    meta: [...state.meta].filter(([key]) => key !== 'strava').map(([key, value]) => ({ key, value })),
+    meta: [...state.meta].filter(([key]) => !SECRET_META.includes(key)).map(([key, value]) => ({ key, value })),
     logs: state.logs,
   };
 }
 
 export function importData(data) {
   if (!data || data.app !== 'entrainement') throw new Error('Fichier non reconnu');
-  const keepStrava = state.meta.get('strava');
+  const kept = SECRET_META.filter((k) => state.meta.has(k)).map((key) => ({ key, value: state.meta.get(key) }));
   return new Promise((resolve, reject) => {
     const t = db.transaction(STORES, 'readwrite');
     const rows = {
       sessions: data.sessions || [],
       daily: data.daily || [],
-      meta: (data.meta || []).filter((m) => m.key !== 'strava'),
+      meta: [...(data.meta || []).filter((m) => !SECRET_META.includes(m.key)), ...kept],
       logs: data.logs || [],
       activities: [],
+      wellness: [],
     };
-    if (keepStrava) rows.meta.push({ key: 'strava', value: keepStrava });
     for (const name of STORES) {
       const os = t.objectStore(name);
       os.clear();

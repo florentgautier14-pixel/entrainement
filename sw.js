@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v2.1.1';
+const VERSION = 'v3.0.0';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -37,6 +37,10 @@ const ASSETS = [
   './js/strava/api.js',
   './js/strava/sync.js',
   './js/strava/stats.js',
+  './js/views/forme.js',
+  './js/health/intervals.js',
+  './js/health/stats.js',
+  './js/ui/chart.js',
 ];
 
 self.addEventListener('install', (event) => {

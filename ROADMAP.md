@@ -1,0 +1,66 @@
+# Notes de test & prochaines versions
+
+## Fait en v3.0 (1er déc. 2026)
+
+- [x] Accueil : suggestion de segments Strava retirée de la séance du jour
+      (l'écran Perfs garde sa section Segments / KOM).
+- [x] Écran **Forme** (accès depuis l'accueil) : VFC avec zone normale 60 j, FC repos,
+      score et durée de sommeil, ressenti du sommeil, pas, étages, VO2max, vues 4 sem. / 6 mois / 1 an.
+- [x] Synthèse **Forme** sur l'accueil + note de la nuit (😫 → 😃).
+- [x] Source : Garmin → Intervals.icu → appli (clé API dans les réglages, synchro auto toutes les 15 min).
+
+## Retours de test (à traiter)
+
+- (rien pour l'instant)
+
+## Historique de la réflexion v3 « Forme »
+
+**Objectif :** suivre l'évolution sur des semaines, des mois, voire un an :
+- score de sommeil (+ durée),
+- fréquence cardiaque de repos,
+- VFC (HRV) nocturne.
+
+**Le problème :** récupérer les données Garmin. Il n'y a pas d'API Garmin ouverte aux particuliers,
+et les connecteurs communautaires sont souvent payants (Kailo est déjà relié à mon Garmin,
+mais en formule gratuite la lecture des données est bloquée).
+
+### Pistes étudiées (1er déc. 2026)
+
+| Piste | Automatique ? | Coût | Fiabilité | Remarques |
+|---|---|---|---|---|
+| **Intervals.icu** (partenaire officiel Garmin) | ✅ oui, chaque jour | Gratuit | ✅ bonne (sync officielle) | L'appli peut lire son API directement (**CORS vérifié OK**). Clé API perso stockée sur le téléphone, comme Strava. Champs « wellness » : sommeil (score, durée), FC repos, VFC (rMSSD)… |
+| Script non officiel (garminconnect / garth) sur GitHub Actions | ✅ oui | Gratuit | ⚠️ peut casser, zone grise des CGU | Identifiants Garmin à stocker côté GitHub. Les données ne doivent **pas** aller dans le dépôt public : il faudrait un dépôt privé + un jeton. Plus lourd. |
+| Export manuel Garmin Connect (CSV des rapports) chaque semaine | ❌ manuel | Gratuit | ✅ | Routine hebdo : exporter puis importer dans l'appli. Pénible sur la durée. |
+| Brancher la montre au PC une fois par semaine (lecture des fichiers FIT) | ❌ manuel | Gratuit | ⚠️ | Les fichiers de la montre ne contiennent pas toujours le score de sommeil ni le statut VFC calculés par Garmin Connect. Complexe à décoder. |
+| Health Connect (Android) | ✅ | Gratuit | — | Inaccessible depuis une web app (API native uniquement). |
+| Kailo en formule payante | ✅ | Payant | ✅ | Lisible par Claude (pour des analyses à la demande), pas par l'appli elle-même. |
+
+**✅ Test du 1er déc. 2026 : compte Intervals.icu créé et relié à Garmin. Sommeil, FC repos et VFC remontent bien.**
+Historique récupéré : **depuis début juillet 2026** (≈ 5 mois). Suffisant pour démarrer les vues
+4 semaines et 6 mois. La vue 1 an se remplira toute seule d'ici l'été 2027. Option si besoin :
+importer une seule fois l'export complet Garmin (demande de données sur le compte Garmin) pour l'historique d'avant juillet.
+
+**Piste retenue : Intervals.icu.**
+1. Créer un compte gratuit sur intervals.icu et le relier à Garmin Connect (« Settings → Connections → Garmin »).
+2. Vérifier que les données wellness arrivent bien : sommeil, FC repos, VFC. Vérifier aussi
+   **combien d'historique est récupéré** au branchement (à tester).
+3. Récupérer l'**Athlete ID** et la **clé API** (Settings → Developer).
+4. L'appli les lit chaque jour, comme pour Strava. Pas de serveur, pas de routine manuelle.
+5. Plan B pour l'historique ancien : un export Garmin unique, importé une seule fois.
+
+### Idées d'écran « Forme » (à affiner)
+
+- Nouvel onglet ou section **Forme**, avec des vues **4 semaines / 6 mois / 1 an**.
+- **VFC** : valeur de la nuit + moyenne glissante 7 j + bande « normale » calculée sur 60 j
+  (même principe que le statut VFC Garmin). Signal doux si la moyenne 7 j passe sous la bande.
+- **FC repos** : moyenne 7 j et tendance (une FC repos qui monte = fatigue ou maladie).
+- **Sommeil** : score + durée, moyenne de la semaine, régularité.
+- Tendances en un coup d'œil : ↑ ↓ par rapport au mois précédent.
+- Croisement avec l'entraînement : km de la semaine et renfos à côté des courbes.
+- Accueil (optionnel) : petit indicateur « forme du jour » (VFC / sommeil de la nuit).
+
+### Questions ouvertes
+
+- Onglet dédié « Forme », ou section dans « Perfs » ?
+- Indicateur sur l'accueil : oui / non ?
+- Autres données utiles : poids, body battery, VO2max, pas ?

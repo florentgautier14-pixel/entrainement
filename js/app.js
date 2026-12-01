@@ -9,6 +9,8 @@ import * as player from './views/renfo-player.js';
 import * as settings from './views/settings.js';
 import * as journal from './views/journal.js';
 import * as perfs from './views/perfs.js';
+import * as forme from './views/forme.js';
+import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
 
@@ -18,6 +20,7 @@ const ROUTES = {
   renfo: renfoList,
   journal,
   perfs,
+  forme,
   reglages: settings,
 };
 
@@ -25,6 +28,9 @@ const autoRefresh = () => window.dispatchEvent(new CustomEvent('app:refresh', { 
 
 /** Synchro Strava en tâche de fond (si connectée et pas faite depuis 15 min). */
 async function autoSync(force = false) {
+  // Données de forme (Intervals.icu) : en parallèle, sans message sauf erreur de clé.
+  const h = syncHealthIfStale();
+  if (h) h.then((r) => { if (r.error && /refusée/.test(r.error)) toast(r.error); autoRefresh(); });
   const p = force ? sync() : syncIfStale();
   if (!p) return;
   autoRefresh();

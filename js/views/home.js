@@ -10,15 +10,8 @@ import { doneFlow, openMove, openKm, openAdd } from '../ui/session-sheet.js';
 import { getMeta as meta, setMeta } from '../db.js';
 import { isConnected, getStrava } from '../strava/auth.js';
 import { isSyncing } from '../strava/sync.js';
-import { targetSegments, fmtGap } from '../strava/stats.js';
 import { ago } from './perfs.js';
-
-function segmentHints() {
-  const segs = targetSegments(2);
-  if (!segs.length) return '';
-  return `<a class="seg-hint" href="#/perfs">🎯 À aller chercher : ${segs.map((s) =>
-    `<b>${esc(s.name)}</b> (${s.diff > 0 ? `+${fmtGap(s.diff)} du KOM` : 'KOM'})`).join(', ')}</a>`;
-}
+import { summaryCard } from './forme.js';
 
 function connectCard() {
   if (isConnected() || meta('stravaCardDismissed')) return '';
@@ -36,7 +29,6 @@ function sessionCard(s) {
   if (isRun) tags.push(`<span class="tag">${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km</span>`);
   if (s.optional && s.status === 'planned') tags.push('<span class="tag">facultatif</span>');
   if (s.stravaId) tags.push('<span class="tag ok">Strava ✓</span>');
-  const hints = isRun && s.status === 'planned' ? segmentHints() : '';
   const detail = s.stravaName && s.stravaName !== s.title ? `${s.detail} · « ${s.stravaName} »` : s.detail;
 
   const variant = s.variant && s.status !== 'cancelled'
@@ -69,7 +61,6 @@ function sessionCard(s) {
         <div class="sess-meta">${tags.join('')}</div>
       </div>
     </div>
-    ${hints}
     ${variant}
     ${actions}
   </article>`;
@@ -172,6 +163,8 @@ export function render(el) {
     ${connectCard()}
     <h2 class="section-title">Aujourd'hui</h2>
     ${sessions.length ? sessions.map(sessionCard).join('') : restCard(today)}
+    <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails →</a></h2>
+    ${summaryCard(today)}
     <h2 class="section-title">Routine du jour</h2>
     ${routineCard(today)}
     <h2 class="section-title">Cette semaine</h2>
@@ -194,6 +187,12 @@ export function render(el) {
       case 'variant': setVariant(s.id, btn.dataset.v); haptic(10); return refresh();
       case 'add': return openAdd(today);
       case 'dismiss-strava': setMeta('stravaCardDismissed', true); return refresh();
+      case 'feel': {
+        const v = Number(btn.dataset.v);
+        updateDaily(today, { sleepFeel: getDaily(today).sleepFeel === v ? null : v });
+        haptic(12);
+        return refresh();
+      }
       case 'pushups': {
         const before = currentStreak(today).todayOk;
         const d = updateDaily(today, { pushups: !getDaily(today).pushups });
