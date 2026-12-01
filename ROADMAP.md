@@ -19,6 +19,10 @@
 - [x] Journal : carte de chaleur des km, total par semaine, stats du mois vs mois précédent, plus longue sortie, meilleure semaine.
 - [x] Perfs : records et top 3 vides corrigés (Strava nomme les distances « 5k » en minuscules).
 
+## Fait en v3.2
+
+- [x] Accueil adaptatif à la hauteur d'écran (plus aéré sur grand téléphone, compact sur petit), avec resserrage automatique si ça dépasse.
+
 ## Retours de test (à traiter)
 
 - (rien pour l'instant)

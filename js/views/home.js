@@ -164,8 +164,22 @@ export function render(el) {
     ${summaryCard(today)}
     <h2 class="section-title">Routine du jour</h2>
     ${routineCard(today)}
+    <h2 class="section-title sec-tall">Cette semaine</h2>
     ${weekCard(today)}
   </div>`;
+
+  // Filet de sécurité : si l'accueil dépasse l'écran, on resserre d'un ou deux crans.
+  const fit = () => {
+    const home = el.querySelector('.home');
+    const tab = document.querySelector('.tabbar');
+    if (!home || !tab) return;
+    home.classList.remove('fit1', 'fit2');
+    const over = () => home.querySelector('.card.wk').getBoundingClientRect().bottom - tab.getBoundingClientRect().top + 8;
+    if (over() > 0) home.classList.add('fit1');
+    if (over() > 0) home.classList.add('fit2');
+  };
+  requestAnimationFrame(fit);
+  window.addEventListener('resize', fit);
 
   el.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
@@ -209,4 +223,6 @@ export function render(el) {
       toast(`🔥 ${n} ${n > 1 ? 'jours' : 'jour'} d'affilée ! La chaîne tient.`);
     }
   }
+
+  return () => window.removeEventListener('resize', fit);
 }

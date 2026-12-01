@@ -636,3 +636,67 @@ input[type=number] { width: 76px; }
 .j-facts > div > div { min-width: 0; }
 .jg { grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.15fr); }
 .jc { min-width: 0; }
+
+/* ============ Accueil adaptatif (v3.2) ============
+   Les tailles suivent la hauteur d'écran : compact vers 760 px de haut,
+   plus aéré sur les grands téléphones (≈ 900 px), sans jamais défiler. */
+.home .date { font-size: clamp(23px, calc(3vh - 0px), 28px); }
+.home .section-title { margin: clamp(10px, calc(5vh - 28px), 20px) 4px clamp(5px, calc(2vh - 10px), 9px); font-size: clamp(11px, calc(0.7vh + 5.6px), 12.5px); }
+.home .sec-tall { display: none; }
+@media (min-height: 820px) { .home .sec-tall { display: block; } .card.wk { margin-top: 0; } }
+
+.card.today { padding: 2px clamp(12px, calc(3vh - 11px), 16px); }
+.trow { padding: clamp(6px, calc(4vh - 24px), 14px) 0; gap: clamp(10px, calc(2vh - 5px), 14px); }
+.tr-ico { width: clamp(38px, calc(6vh - 8px), 50px); height: clamp(38px, calc(6vh - 8px), 50px); font-size: clamp(19px, calc(2.6vh), 24px); border-radius: 13px; }
+.tr-title { font-size: clamp(16px, calc(1.5vh + 4.6px), 19px); }
+.tr-meta { font-size: clamp(12.5px, calc(1vh + 5px), 14.5px); }
+.tr-check { width: clamp(42px, calc(4vh + 12px), 52px); height: clamp(42px, calc(4vh + 12px), 52px); font-size: clamp(18px, calc(1.5vh + 7px), 22px); }
+.tr-btn { width: clamp(40px, calc(4vh + 10px), 48px); height: clamp(40px, calc(4vh + 10px), 48px); }
+
+.home .forme-card { padding: clamp(8px, calc(5vh - 30px), 16px) clamp(12px, calc(3vh - 11px), 16px); }
+.home .forme-grid { gap: clamp(6px, calc(6vh - 40px), 16px) 8px; }
+.home .ft-l { font-size: clamp(12px, calc(1vh + 4.4px), 14px); }
+.home .ft b { font-size: clamp(19px, calc(2.6vh - 0.8px), 25px); margin-top: clamp(2px, calc(1vh - 5px), 5px); }
+.home .ft small { font-size: clamp(11.5px, calc(1vh + 4px), 13.5px); }
+
+.rt { grid-template-columns: clamp(92px, calc(24vh - 90px), 132px) 1fr; padding: clamp(8px, calc(5vh - 30px), 16px) clamp(12px, calc(3vh - 11px), 16px); gap: clamp(12px, calc(2vh), 18px); }
+.rt-ring { width: clamp(84px, calc(24vh - 98px), 124px); height: clamp(84px, calc(24vh - 98px), 124px); }
+.rt-num b { font-size: clamp(28px, calc(6vh - 17px), 42px); }
+.rt-num small { font-size: clamp(11px, calc(1vh + 3.4px), 13px); }
+.rt-best { font-size: clamp(11px, calc(1vh + 3.4px), 13px); }
+.rt-right { gap: clamp(6px, calc(3vh - 17px), 12px); }
+.rt-push, .rt-pull { min-height: clamp(46px, calc(10vh - 30px), 66px); padding: 5px clamp(8px, calc(2vh - 7px), 12px); border-radius: 14px; }
+.rt-box { width: clamp(28px, calc(2.4vh + 10px), 34px); height: clamp(28px, calc(2.4vh + 10px), 34px); }
+.rt-txt b { font-size: clamp(15px, calc(1.4vh + 4.4px), 18px); }
+.rt-txt small { font-size: clamp(12px, calc(1vh + 4.4px), 14px); }
+.stepper.sm button { width: clamp(34px, calc(3vh + 11px), 42px); height: clamp(34px, calc(3vh + 11px), 42px); font-size: clamp(20px, calc(1.5vh + 9px), 24px); }
+.stepper.sm .val { font-size: clamp(19px, calc(1.5vh + 8px), 23px); min-width: clamp(26px, calc(2vh + 11px), 32px); }
+
+.card.wk { padding: clamp(8px, calc(5vh - 30px), 16px) clamp(12px, calc(3vh - 11px), 16px) clamp(10px, calc(5vh - 28px), 16px); }
+.wk .strip .d { padding: clamp(3px, calc(3vh - 20px), 8px) 0; gap: clamp(1px, calc(1vh - 6px), 4px); }
+.wk .strip .d .l { font-size: clamp(12px, calc(1vh + 4.4px), 14px); }
+.wk .strip .d .s { font-size: clamp(15px, calc(2vh), 19px); height: clamp(20px, calc(2.6vh), 26px); line-height: clamp(20px, calc(2.6vh), 26px); }
+.wk .km-line { margin-top: clamp(6px, calc(3vh - 17px), 12px); font-size: clamp(14px, calc(1vh + 6.4px), 16px); }
+.wk .km-line b { font-size: clamp(18px, calc(2vh + 2.8px), 23px); }
+.wk .bar { height: clamp(6px, calc(1vh - 1.6px), 8px); margin-top: clamp(6px, calc(2vh - 9px), 10px); }
+/* Ajustement des maximums (grand écran ≈ 900 px de haut) */
+.home .section-title { margin-top: clamp(10px, calc(4vh - 20px), 15px); margin-bottom: clamp(5px, calc(1.5vh - 6px), 7px); }
+.trow { padding: clamp(6px, calc(3vh - 17px), 10px) 0; }
+.home .forme-card { padding-top: clamp(8px, calc(4vh - 22px), 13px); padding-bottom: clamp(8px, calc(4vh - 22px), 13px); }
+.home .forme-grid { gap: clamp(6px, calc(4vh - 24px), 11px) 8px; }
+.rt { grid-template-columns: clamp(92px, calc(18vh - 45px), 118px) 1fr; padding-top: clamp(8px, calc(4vh - 22px), 12px); padding-bottom: clamp(8px, calc(4vh - 22px), 12px); }
+.rt-ring { width: clamp(84px, calc(18vh - 53px), 110px); height: clamp(84px, calc(18vh - 53px), 110px); }
+.rt-num b { font-size: clamp(28px, calc(5vh - 10px), 38px); }
+.rt-push, .rt-pull { min-height: clamp(46px, calc(7vh - 7px), 58px); }
+.card.wk { padding-top: clamp(8px, calc(4vh - 22px), 12px); padding-bottom: clamp(10px, calc(4vh - 20px), 14px); }
+.wk .strip .d { padding: clamp(3px, calc(2vh - 12px), 5px) 0; }
+/* Resserrage automatique si l'accueil dépasse (classes posées par home.js) */
+.home.fit1 .sec-tall { display: none; }
+.home.fit1 .card.wk { margin-top: 10px; }
+.home.fit2 .section-title { margin-top: 8px; margin-bottom: 4px; }
+.home.fit2 .trow { padding: 5px 0; }
+.home.fit2 .forme-card { padding-top: 8px; padding-bottom: 8px; }
+.home.fit2 .forme-grid { gap: 5px 8px; }
+.home.fit2 .rt { grid-template-columns: 92px 1fr; padding-top: 8px; padding-bottom: 8px; }
+.home.fit2 .rt-ring { width: 84px; height: 84px; }
+.home.fit2 .rt-push, .home.fit2 .rt-pull { min-height: 46px; }

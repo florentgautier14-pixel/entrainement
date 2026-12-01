@@ -148,7 +148,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.1</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.2</p>
   `;
 
   el.querySelector('#pullStart').addEventListener('change', (e) => {
