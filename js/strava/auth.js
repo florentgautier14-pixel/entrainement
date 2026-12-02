@@ -2,7 +2,10 @@
 // Compromis assumé pour un usage perso : le client_secret de TON app Strava est
 // stocké sur ce téléphone (IndexedDB), envoyé uniquement à strava.com, et exclu
 // des exports de sauvegarde.
+// Avec le serveur appairé, le code d'autorisation est échangé par le serveur, qui
+// garde les jetons (et le secret) : le téléphone ne stocke plus le Client Secret.
 import { getMeta, setMeta } from '../db.js';
+import { isPaired, stravaExchange, stravaToken } from '../server.js';
 
 const AUTH_URL = 'https://www.strava.com/oauth/authorize';
 const TOKEN_URL = 'https://www.strava.com/oauth/token';
@@ -11,7 +14,8 @@ export const SCOPES = 'read,activity:read_all,profile:read_all';
 
 export const getStrava = () => getMeta('strava', {});
 export const saveStrava = (patch) => setMeta('strava', { ...getStrava(), ...patch });
-export const isConfigured = () => { const s = getStrava(); return !!(s.clientId && s.clientSecret); };
+export const isConfigured = () => { const s = getStrava(); return !!(s.clientId && (s.clientSecret || isPaired())); };
+export const isViaServer = () => !!getStrava().viaServer;
 export const isConnected = () => !!getStrava().refreshToken;
 
 /** Adresse de retour après autorisation = l'appli elle-même. */
@@ -62,6 +66,25 @@ export async function handleCallback() {
 
   const s = getStrava();
   const scope = q.get('scope') || '';
+  if (isPaired()) {
+    // Échange par le serveur : il garde les jetons ; le secret quitte le téléphone.
+    try {
+      const d = await stravaExchange(q.get('code'));
+      saveStrava({
+        viaServer: true,
+        clientSecret: null,
+        accessToken: d.accessToken,
+        refreshToken: 'server',
+        expiresAt: d.expiresAt,
+        scope,
+        athlete: d.athlete,
+        webhook: d.webhook,
+      });
+      return { ok: true, partial: !scope.includes('activity:read_all'), viaServer: true };
+    } catch (e) {
+      return { ok: false, message: e.message };
+    }
+  }
   try {
     const d = await tokenRequest({
       client_id: s.clientId,
@@ -87,6 +110,11 @@ export async function getAccessToken() {
   const s = getStrava();
   if (!s.refreshToken) throw new Error('Strava non connecté.');
   if (s.accessToken && s.expiresAt - 120 > Date.now() / 1000) return s.accessToken;
+  if (s.viaServer) {
+    const t = await stravaToken();
+    saveStrava({ accessToken: t.accessToken, expiresAt: t.expiresAt });
+    return t.accessToken;
+  }
   const d = await tokenRequest({
     client_id: s.clientId,
     client_secret: s.clientSecret,
@@ -102,5 +130,5 @@ export async function disconnect() {
   try {
     if (s.accessToken) await fetch(DEAUTH_URL, { method: 'POST', headers: { Authorization: `Bearer ${s.accessToken}` } });
   } catch { /* hors-ligne : on oublie quand même les jetons */ }
-  saveStrava({ accessToken: null, refreshToken: null, expiresAt: 0, athlete: null, scope: null });
+  saveStrava({ accessToken: null, refreshToken: null, expiresAt: 0, athlete: null, scope: null, viaServer: false });
 }

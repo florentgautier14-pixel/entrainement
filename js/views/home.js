@@ -9,6 +9,7 @@ import { esc, refresh, haptic, toast, ICON_GEAR } from '../ui/components.js';
 import { doneFlow, openActions, openAdd } from '../ui/session-sheet.js';
 import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
+import { unreadInsights } from '../server.js';
 
 function connectCard() {
   if (isConnected() || getMeta('stravaCardDismissed')) return '';
@@ -170,6 +171,7 @@ export function render(el) {
       <div class="date">${fmtShort(today)}</div>
       <div class="top-right">
         <span class="streak-pill">🔥 ${count}</span>
+        <a class="icon-btn coach-btn" href="#/coach" aria-label="Coach">🧠${unreadInsights() ? '<i class="dot"></i>' : ''}</a>
         <a class="icon-btn" href="#/reglages" aria-label="Réglages">${ICON_GEAR}</a>
       </div>
     </header>

@@ -69,3 +69,18 @@ Fichiers : `js/strava/auth.js` (OAuth + jetons), `api.js`, `sync.js`, `stats.js`
 Vue mois en calendrier : km de course par jour, points course / renfo / routine, détail au toucher
 (y compris les autres activités Strava, marquées « hors course »), résumé du mois, swipe pour changer de mois.
 Avant le début du suivi, l'historique vient des sorties Strava.
+
+## Serveur (v4) : notifications + coach Claude
+
+Dossier `worker/` : Cloudflare Worker (offre gratuite) déployé sur
+`https://entrainement.entrainement-worker.workers.dev`.
+
+- Strava : jetons détenus par le serveur, webhook « nouvelle activité » → analyse par Claude
+  (Opus 5.5, fallbacks serveur activés) → notification + écran Coach.
+- Coucher : soirs du dimanche au jeudi, notification 30 min avant l'heure conseillée.
+- Bilan de progression par Claude chaque dimanche à 19h (ou bouton « Bilan maintenant »).
+- Notifications Web Push (VAPID + aes128gcm, sans service tiers).
+
+Déployer : `cd worker && npx.cmd wrangler deploy`.
+Secrets : `npx.cmd wrangler secret put ANTHROPIC_API_KEY` (idem `STRAVA_CLIENT_ID`,
+`STRAVA_CLIENT_SECRET`, `INTERVALS_API_KEY`, `PAIRING_CODE`). Aucun secret dans le dépôt.

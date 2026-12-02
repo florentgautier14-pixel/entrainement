@@ -1,0 +1,27 @@
+# Serveur de l'appli « Mon entraînement » (Cloudflare Workers, offre gratuite).
+# Secrets (jamais dans ce fichier) : npx wrangler secret put <NOM>
+#   ANTHROPIC_API_KEY     clé API Claude (console.anthropic.com)
+#   STRAVA_CLIENT_ID      ID de ton app Strava
+#   STRAVA_CLIENT_SECRET  secret de ton app Strava
+#   INTERVALS_API_KEY     clé API Intervals.icu (sommeil / VFC)
+#   PAIRING_CODE          code d'appairage choisi par toi (6 chiffres)
+#   VAPID_PRIVATE_JWK     clé privée des notifications (générée par scripts/gen-vapid.mjs)
+#   STRAVA_VERIFY_TOKEN   jeton de vérification du webhook Strava (texte aléatoire)
+name = "entrainement"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+# Toutes les 5 min : rappel de coucher, file d'analyses, bilan du dimanche.
+crons = ["*/5 * * * *"]
+
+[vars]
+APP_ORIGIN = "https://florentgautier14-pixel.github.io"
+APP_URL = "https://florentgautier14-pixel.github.io/entrainement/"
+TIMEZONE = "Europe/Paris"
+VAPID_PUBLIC = "BGEcujKs6PgSBogS-sa4OCHWwPqe19B_SeMAVB9hU6ivzQLk2803XUfuKiQBlTiPD51npWJiBeR4j5YLqFqtsDk"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "0ee442ef0664441eb2d8b8520cccd542"

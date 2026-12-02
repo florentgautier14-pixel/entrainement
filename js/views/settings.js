@@ -8,8 +8,45 @@ import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect
 import { sync, isSyncing, resetSync } from '../strava/sync.js';
 import { ago } from './perfs.js';
 import { getIntervals, saveIntervals, isHealthConnected, testKey, syncHealth, isHealthSyncing, resetHealth, disconnectHealth } from '../health/intervals.js';
+import { SERVER_DEFAULT, getServer, isPaired, pair, unpair, enablePush, testPush, serverStatus } from '../server.js';
+import { syncCoach } from '../coach-context.js';
 
 let editing = false;
+
+function serverSection() {
+  const s = getServer();
+  if (!isPaired()) {
+    return `<div class="card guide">
+      <b>Relier le serveur (notifications + coach Claude)</b>
+      <p class="muted" style="font-size:14px;margin:6px 0 4px">Adresse et code d'appairage choisis à l'installation du serveur.</p>
+      <div class="field"><div class="fl-l">Adresse</div><input type="text" id="srvUrl" value="${esc(s.url || SERVER_DEFAULT)}" placeholder="https://….workers.dev" autocomplete="off"></div>
+      <div class="field"><div class="fl-l">Code d'appairage</div><input type="text" inputmode="numeric" id="srvCode" placeholder="6 chiffres" autocomplete="off"></div>
+      <button class="btn flame full" data-act="srv-pair" style="margin-top:8px">Appairer</button>
+    </div>`;
+  }
+  const st = getStrava();
+  const bed = getMeta('notifyBedtime', true);
+  return `<div class="card">
+    <div class="fl-l">✅ Serveur relié<small>${esc(s.url)}</small></div>
+    <div class="srv-status" id="srvStatus">Vérification du serveur…</div>
+    ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
+    <div class="field"><div class="fl-l">Notifications<small>${s.push ? 'Activées sur ce téléphone' : 'Coucher − 30 min, analyse de chaque sortie, bilan du dimanche'}</small></div>
+      ${s.push ? '<button class="btn small" data-act="srv-test">Tester</button>' : '<button class="btn small flame" data-act="srv-push">Activer</button>'}</div>
+    <div class="field"><div class="fl-l">Strava via le serveur<small>${st.viaServer ? 'Oui : analyses automatiques actives' : 'Nécessaire pour analyser chaque sortie'}</small></div>
+      ${st.viaServer ? '<span class="tag ok">✓</span>' : '<button class="btn small flame" data-act="srv-strava">Relier</button>'}</div>
+    <div class="field"><div class="fl-l">Rappel de coucher<small>Soirs du dimanche au jeudi, 30 min avant</small></div>
+      <div class="seg renfo" style="margin:0;min-width:130px">
+        <button data-act="srv-bed" data-v="1" class="${bed ? 'on' : ''}">Oui</button>
+        <button data-act="srv-bed" data-v="0" class="${!bed ? 'on' : ''}">Non</button>
+      </div></div>
+    <div style="padding-top:12px;border-top:1px solid var(--border)">
+      <div class="fl-l">Ton profil pour le coach<small>Âge, niveau, records de référence, objectifs, contraintes… Stocké sur ton serveur, jamais dans le code public.</small></div>
+      <textarea id="athleteNote" placeholder="Ex. : 37 ans, 10 km en 35:42 (nov. 2026), phase d'entretien hivernal, renfo chaise romaine…">${esc(getMeta('athleteNote', ''))}</textarea>
+      <button class="btn small" data-act="srv-note" style="margin-top:8px">Enregistrer le profil</button>
+    </div>
+    <button class="btn link full" data-act="srv-unpair">Délier ce téléphone</button>
+  </div>`;
+}
 
 function healthSection() {
   if (!isHealthConnected()) {
@@ -137,6 +174,9 @@ export function render(el) {
       </div>
     </div>
 
+    <h2 class="section-title">Serveur (notifications &amp; coach)</h2>
+    ${serverSection()}
+
     <h2 class="section-title">Strava</h2>
     ${stravaSection()}
 
@@ -152,7 +192,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.4</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.0</p>
   `;
 
   el.querySelector('#wakeTime').addEventListener('change', (e) => {
@@ -200,8 +240,8 @@ export function render(el) {
       const clientId = el.querySelector('#stId').value.trim();
       const clientSecret = el.querySelector('#stSecret').value.trim();
       if (!/^\d+$/.test(clientId)) return toast('Le Client ID est un nombre (ex. 123456).');
-      if (clientSecret.length < 20) return toast('Le Client Secret semble incomplet.');
-      saveStrava({ clientId, clientSecret });
+      if (!isPaired() && clientSecret.length < 20) return toast('Le Client Secret semble incomplet.');
+      saveStrava(clientSecret ? { clientId, clientSecret } : { clientId });
       editing = false;
       return startAuth();
     }
@@ -253,6 +293,70 @@ export function render(el) {
       if (!confirm('Effacer les données de forme et tout re-télécharger ?')) return;
       await resetHealth();
       return runHealthSync();
+    }
+  });
+
+  // ----- Serveur (notifications & coach) -----
+  if (isPaired()) {
+    serverStatus().then((st) => {
+      const box = document.querySelector('#srvStatus');
+      if (!box) return;
+      const ok = (v) => (v ? '✓' : '✗');
+      box.innerHTML = `Strava <b>${ok(st.strava)}</b> · webhook <b>${ok(st.webhook)}</b> · Garmin <b>${ok(st.intervals)}</b> · Claude <b>${ok(st.claude)}</b> · ${st.notifications} appareil${st.notifications > 1 ? 's' : ''}`;
+    }).catch((err) => {
+      const box = document.querySelector('#srvStatus');
+      if (box) box.textContent = `⚠️ ${err.message}`;
+    });
+  }
+
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !b.dataset.act.startsWith('srv-')) return;
+    const act = b.dataset.act;
+    try {
+      if (act === 'srv-pair') {
+        const url = el.querySelector('#srvUrl').value.trim();
+        const code = el.querySelector('#srvCode').value.trim();
+        if (!/^https:\/\//.test(url)) return toast('L’adresse doit commencer par https://');
+        if (!code) return toast('Saisis le code d’appairage.');
+        b.disabled = true;
+        await pair(url, code);
+        toast('Serveur relié ✓');
+        syncCoach({ force: true });
+        return refresh();
+      }
+      if (act === 'srv-push') {
+        b.disabled = true;
+        await enablePush();
+        toast('Notifications activées ✓');
+        return refresh();
+      }
+      if (act === 'srv-test') {
+        const r = await testPush();
+        return toast(r.sent ? 'Notification envoyée ✓' : `Aucune notification envoyée (${r.reason || 'abonnement absent'})`);
+      }
+      if (act === 'srv-strava') {
+        if (!getStrava().clientId) return toast('Renseigne d’abord le Client ID Strava (section Strava).');
+        return startAuth();
+      }
+      if (act === 'srv-bed') {
+        setMeta('notifyBedtime', b.dataset.v === '1');
+        syncCoach({ force: true });
+        return refresh();
+      }
+      if (act === 'srv-note') {
+        setMeta('athleteNote', el.querySelector('#athleteNote').value.trim());
+        await syncCoach({ force: true });
+        return toast('Profil enregistré et envoyé au coach ✓');
+      }
+      if (act === 'srv-unpair') {
+        if (!confirm('Délier ce téléphone du serveur ? Les notifications s’arrêteront.')) return;
+        unpair();
+        return refresh();
+      }
+    } catch (err) {
+      b.disabled = false;
+      toast(err.message, { ms: 6000 });
     }
   });
 

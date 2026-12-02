@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v3.4.0';
+const VERSION = 'v4.0.0';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -42,6 +42,9 @@ const ASSETS = [
   './js/health/stats.js',
   './js/ui/chart.js',
   './js/health/sleep.js',
+  './js/server.js',
+  './js/coach-context.js',
+  './js/views/coach.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -82,4 +85,32 @@ self.addEventListener('fetch', (event) => {
         .catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
     })
   );
+});
+
+// ---------- Notifications (envoyées par le serveur Cloudflare) ----------
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch { msg = { title: 'Mon entraînement', body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(msg.title || 'Mon entraînement', {
+    body: msg.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: msg.tag || undefined,
+    data: { url: msg.url || './' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : './', self.location.href).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (w.url.startsWith(self.registration.scope)) {
+        await w.focus();
+        return w.navigate(target).catch(() => w.postMessage({ goto: target }));
+      }
+    }
+    return self.clients.openWindow(target);
+  })());
 });

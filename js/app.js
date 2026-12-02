@@ -10,6 +10,8 @@ import * as settings from './views/settings.js';
 import * as journal from './views/journal.js';
 import * as perfs from './views/perfs.js';
 import * as forme from './views/forme.js';
+import * as coach from './views/coach.js';
+import { syncCoach } from './coach-context.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
@@ -21,6 +23,7 @@ const ROUTES = {
   journal,
   perfs,
   forme,
+  coach,
   reglages: settings,
 };
 
@@ -29,6 +32,8 @@ const autoRefresh = () => window.dispatchEvent(new CustomEvent('app:refresh', { 
 /** Synchro Strava en tâche de fond (si connectée et pas faite depuis 15 min). */
 async function autoSync(force = false) {
   // Données de forme (Intervals.icu) : en parallèle, sans message sauf erreur de clé.
+  // Contexte du coach (programme, routine, séances) + analyses de Claude.
+  syncCoach().then((list) => { if (list) autoRefresh(); });
   const h = syncHealthIfStale();
   if (h) h.then((r) => { if (r.error && /refusée/.test(r.error)) toast(r.error); autoRefresh(); });
   const p = force ? sync() : syncIfStale();
@@ -91,6 +96,13 @@ window.addEventListener('app:refresh', (e) => {
 
 window.addEventListener('app:error', (e) => toast(e.detail));
 
+// Notification touchée alors que l'appli était ouverte : aller à l'écran visé.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.goto) location.href = e.data.goto;
+  });
+}
+
 // Retour sur l'appli (ex. le lendemain matin) : on rafraîchit la date du jour.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && current !== player) {
@@ -138,7 +150,7 @@ async function boot() {
   if (cb) {
     if (!cb.ok) toast(cb.message, { ms: 8000 });
     else {
-      toast(cb.partial ? 'Strava connecté, mais accès partiel aux activités.' : 'Strava connecté ✓ Première synchro en cours…', { ms: 6000 });
+      toast(cb.partial ? 'Strava connecté, mais accès partiel aux activités.' : cb.viaServer ? 'Strava relié au serveur ✓ Les analyses de Claude sont actives.' : 'Strava connecté ✓ Première synchro en cours…', { ms: 6000 });
       return autoSync(true);
     }
   }

@@ -775,3 +775,24 @@ input[type=time] { background: var(--surface-2); color: var(--text); border: 1px
 .jl-n small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
 .jl-km { text-align: right; font-size: 18px; font-weight: 800; color: var(--run); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .jl-km small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+
+/* ============ Coach (v4) ============ */
+.coach-btn { position: relative; font-size: 18px; }
+.coach-btn .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--flame); box-shadow: 0 0 0 2px var(--surface); }
+.coach-review { border-left: 4px solid var(--renfo); }
+.cr-head, .ca-head { display: flex; align-items: center; gap: 10px; }
+.cr-head > span { font-size: 24px; }
+.cr-head b, .ca-t b { display: block; font-size: 16px; }
+.cr-head small, .ca-t small { color: var(--muted); font-size: 12px; }
+.cr-headline, .ca-headline { font-weight: 650; margin: 10px 0 4px; }
+.coach-act { border-left: 4px solid var(--run); }
+.ca-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--run-bg); font-size: 19px; }
+.ca-t { min-width: 0; }
+.md { font-size: 14.5px; color: #d6dae2; line-height: 1.5; }
+.md h4 { margin: 12px 0 4px; font-size: 15px; color: var(--text); }
+.md p { margin: 6px 0; }
+.md ul { margin: 4px 0; padding-left: 18px; }
+.md li { margin: 3px 0; }
+textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font: inherit; font-size: 14px; resize: vertical; }
+.srv-status { font-size: 13px; color: var(--muted); margin-top: 8px; }
+.srv-status b { color: var(--text); font-weight: 650; }
