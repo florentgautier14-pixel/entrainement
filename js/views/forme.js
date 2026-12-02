@@ -6,6 +6,7 @@ import { isHealthConnected, getIntervals, syncHealth, isHealthSyncing } from '..
 import { chart, attachTooltips } from '../ui/chart.js';
 import { esc, refresh, toast } from '../ui/components.js';
 import { ago } from './perfs.js';
+import { bedtimeFor, methodText, TARGET_SCORE, FALL_ASLEEP_MIN, recentNights } from '../health/sleep.js';
 
 const PERIODS = [[28, '4 sem.'], [182, '6 mois'], [365, '1 an']];
 let period = 28;
@@ -66,6 +67,24 @@ export function render(el) {
   const s = getIntervals();
   const registry = [];
 
+  function bedtimeCard(day) {
+    // Ce soir si c'est un soir de semaine, sinon dimanche soir prochain.
+    let d = day;
+    while (!bedtimeFor(d)) d = addDays(d, 1);
+    const b = bedtimeFor(d);
+    const nights = recentNights(day, 30);
+    const good = nights.filter((n) => n.score >= TARGET_SCORE).length;
+    return `<div class="card bed-card">
+      <div class="bc-head"><span>🌙</span><b>Coucher en semaine</b></div>
+      <div class="bc-main">
+        <div><small>${d === day ? 'Ce soir' : 'Dimanche soir'}</small><b>${b.bed}</b></div>
+        <div><small>Lever</small><b>${b.wake}</b></div>
+        <div><small>Sommeil visé</small><b>${b.sleep}</b></div>
+      </div>
+      <p class="mt-note">Objectif : score de sommeil ≥ ${TARGET_SCORE}. Durée visée : ${methodText(b)}, + ${FALL_ASLEEP_MIN} min pour t'endormir. Sur les 30 dernières nuits : ${good} à ≥ ${TARGET_SCORE}. L'heure de lever se règle dans ⚙️.</p>
+    </div>`;
+  }
+
   const body = SECTIONS.map((sec) => `
     <h2 class="section-title">${sec.title}</h2>
     ${sec.keys.map((k) => metricCard(k, today, registry)).join('')}`).join('');
@@ -78,6 +97,7 @@ export function render(el) {
     </div>
     ${connected ? '' : `<a class="card connect-card" href="#/reglages"><div class="sess-ico">⌚</div><div class="sess-main"><b>Connecte Intervals.icu</b><div class="sess-detail">Pour récupérer sommeil, VFC, FC repos, pas, étages et VO2max de ta montre Garmin.</div></div></a>`}
     ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
+    ${connected ? bedtimeCard(today) : ''}
     <div class="seg run" style="margin:4px 0 0">${PERIODS.map(([d, l]) => `<button data-act="period" data-v="${d}" class="${period === d ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${body}
     <p class="hint">Touche un graphique pour lire une valeur.</p>
@@ -131,12 +151,14 @@ export function summaryCard(today) {
   const steps = dayCounter('steps', today);
   const floors = dayCounter('floorsClimbed', today);
 
-  return `<a class="card forme-card forme-grid" href="#/forme">
+  const b = bedtimeFor(today);
+  const bed = b ? `<a class="bed-line" href="#/forme"><span class="bl-ico">🌙</span><span class="bl-txt">Ce soir, coucher à <b>${b.bed}</b><small>lever ${b.wake} · ${b.sleep} de sommeil pour viser ≥ 90</small></span></a>` : '';
+  return `<div class="card forme-card">${bed}<a class="forme-grid" href="#/forme">
     ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : (dur ? fmtHours(dur.v) : '—'), sleep && dur ? fmtHours(dur.v) : '')}
     ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', st.label, `st-${st.cls}`)}
     ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
     ${tile('steps', steps.v, steps.sub)}
     ${tile('floorsClimbed', floors.v, floors.sub)}
     ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? `${fmtDelta('vo2max', vo2Delta)} / 3 mois` : '', trendClass('vo2max', vo2Delta))}
-  </a>`;
+  </a></div>`;
 }

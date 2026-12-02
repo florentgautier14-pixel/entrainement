@@ -700,3 +700,53 @@ input[type=number] { width: 76px; }
 .home.fit2 .rt { grid-template-columns: 92px 1fr; padding-top: 8px; padding-bottom: 8px; }
 .home.fit2 .rt-ring { width: 84px; height: 84px; }
 .home.fit2 .rt-push, .home.fit2 .rt-pull { min-height: 46px; }
+
+/* ============ Accueil : carte semaine en barres (v3.3) ============ */
+.wk2 { padding: clamp(10px, calc(4vh - 20px), 14px) clamp(12px, calc(3vh - 11px), 16px) clamp(8px, calc(3vh - 14px), 12px) !important; }
+.wk2-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.wk2-total { line-height: 1; }
+.wk2-total b { font-size: clamp(26px, calc(3vh + 3px), 32px); font-weight: 850; font-variant-numeric: tabular-nums; color: var(--text); }
+.wk2-total span { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+.wk2-goal { flex: 1; max-width: 190px; text-align: right; font-size: 12px; color: var(--muted); }
+.wk2-prog { position: relative; height: 6px; border-radius: 3px; background: var(--surface-2); margin-top: 5px; }
+.wk2-prog i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #2f7fd6, var(--run)); }
+.wk2-prog.ok i { background: linear-gradient(90deg, #22a06b, var(--done)); }
+.wk2-prog b { position: absolute; top: -3px; width: 2px; height: 12px; border-radius: 1px; background: var(--muted); }
+.wk2-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: clamp(8px, calc(3vh - 14px), 14px); }
+.wb { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.wb-km { font-size: 11px; font-weight: 750; color: var(--run); height: 13px; font-variant-numeric: tabular-nums; }
+.wb-track { position: relative; width: 100%; max-width: 30px; height: clamp(34px, calc(9vh - 34px), 64px); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.wb-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #7fbcff, #2f7fd6); }
+.wb-plan { position: absolute; inset: 3px; border-radius: 6px; border: 2px dashed rgba(77, 163, 255, .45); }
+.wb.today .wb-track { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--flame); }
+.wb.future { opacity: .55; }
+.wb-d { font-size: 12px; font-weight: 700; color: var(--muted); }
+.wb.today .wb-d { color: var(--flame); }
+.wb-dots { display: flex; gap: 3px; height: 5px; }
+.wb-dots i { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+.wb-dots i.renfo { background: var(--renfo); }
+.wb-dots i.flame { background: var(--flame); }
+
+/* ============ Coucher conseillé (v3.3) ============ */
+input[type=time] { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.bed-line { display: flex; align-items: center; gap: 10px; background: linear-gradient(90deg, rgba(180, 140, 255, .16), rgba(180, 140, 255, .04)); border-radius: 12px; padding: clamp(6px, calc(2vh - 9px), 10px) 10px; margin-bottom: clamp(8px, calc(3vh - 15px), 12px); }
+.bl-ico { font-size: clamp(18px, calc(1.5vh + 7px), 22px); }
+.bl-txt { font-size: clamp(14px, calc(1vh + 6.4px), 16px); line-height: 1.25; }
+.bl-txt b { color: var(--renfo); font-size: 1.15em; }
+.bl-txt small { display: block; font-size: 12px; color: var(--muted); }
+.home .forme-card { display: block; }
+.bed-card { border-left: 4px solid var(--renfo); margin-bottom: 12px; }
+.bc-head { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.bc-main { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.bc-main small { display: block; font-size: 11px; color: var(--faint); }
+.bc-main b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.bc-main > div:first-child b { color: var(--renfo); font-size: 28px; }
+.home.fit3 .bed-line small { display: none; }
+.home.fit3 .bed-line { padding: 6px 10px; margin-bottom: 8px; }
+.home.fit3 .wb-track { height: 26px; }
+.home.fit3 .wk2-total b { font-size: 22px; }
+.home.fit3 .wk2-bars { margin-top: 6px; }
+.home.fit4 .wb-km { display: none; }
+.home.fit4 .ft small { display: none; }
+.home.fit4 .rt-best { display: none; }
+.home.fit4 .home .date, .home.fit4 .date { font-size: 21px; }

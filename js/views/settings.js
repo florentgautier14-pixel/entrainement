@@ -107,6 +107,10 @@ export function render(el) {
     <h2 class="section-title">Programme</h2>
     <div class="card">
       <div class="field">
+        <div class="fl-l">Heure de lever en semaine<small>Sert à calculer l'heure de coucher conseillée (soirs du dimanche au jeudi)</small></div>
+        <input type="time" id="wakeTime" value="${getMeta('wakeTime', '06:45')}">
+      </div>
+      <div class="field">
         <div class="fl-l">Début de ta série pompes + tractions<small>Si ta série a commencé avant l'appli : les jours jusqu'à hier seront comptés comme faits</small></div>
         <div style="display:flex;gap:6px;align-items:center">
           <input type="date" id="streakStart" value="${getMeta('streakStart', '')}" max="${today}">
@@ -148,8 +152,14 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.2</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v3.3</p>
   `;
+
+  el.querySelector('#wakeTime').addEventListener('change', (e) => {
+    if (!e.target.value) return;
+    setMeta('wakeTime', e.target.value);
+    toast(`Lever en semaine : ${e.target.value.replace(':', 'h')}`);
+  });
 
   el.querySelector('#pullStart').addEventListener('change', (e) => {
     if (!e.target.value) return;

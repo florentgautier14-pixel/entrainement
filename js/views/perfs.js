@@ -124,6 +124,8 @@ export function render(el) {
   const segs = rankedSegments();
   const runs = [...state.activities.values()].filter((a) => a.run);
   const analysed = runs.filter((a) => a.detail).length;
+  const withBE = runs.filter((a) => (a.bestEfforts || []).length).length;
+  const names = [...new Set(runs.flatMap((a) => (a.bestEfforts || []).map((e) => e.name)))].slice(0, 8).join(", ");
 
   el.innerHTML = `
     <h1 class="page-h">Records & perfs</h1>
@@ -134,7 +136,8 @@ export function render(el) {
     ${top3Card(recs)}
     <h2 class="section-title">Segments / KOM</h2>
     ${segmentsCard(segs)}
-    <p class="hint">Records = « best efforts » Strava : ton meilleur temps sur la distance, y compris à l'intérieur d'une sortie plus longue.${runs.length ? ` ${analysed}/${runs.length} sorties analysées.` : ''}</p>
+    <p class="hint">Records = « best efforts » Strava : ton meilleur temps sur la distance, y compris à l'intérieur d'une sortie plus longue.</p>
+    ${runs.length ? `<p class="hint">Diagnostic : ${runs.length} courses · ${analysed} analysées · ${withBE} avec records Strava${names ? ` (${esc(names)})` : ''}</p>` : ''}
   `;
 
   el.addEventListener('click', async (e) => {

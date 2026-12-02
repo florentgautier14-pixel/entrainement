@@ -23,6 +23,17 @@
 
 - [x] Accueil adaptatif à la hauteur d'écran (plus aéré sur grand téléphone, compact sur petit), avec resserrage automatique si ça dépasse.
 
+## Fait en v3.3
+
+- [x] Heure de coucher conseillée en semaine (score ≥ 90), lever réglable (6h45 par défaut).
+- [x] Carte « Cette semaine » de l'accueil en barres de km par jour.
+- [x] Records : best efforts redemandés à Strava (include_all_efforts) + diagnostic dans Perfs.
+
+## À décider
+
+- Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :
+  nécessite un petit serveur (Cloudflare Worker gratuit) et une clé API Claude.
+
 ## Retours de test (à traiter)
 
 - (rien pour l'instant)

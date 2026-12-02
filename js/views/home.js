@@ -90,7 +90,7 @@ function routineCard(today) {
   const pulls = d.pullups || 0;
 
   let msg;
-  if (todayOk) msg = count >= best && count > 1 ? '🏆 Record égalé' : '✓ Journée validée';
+  if (todayOk) msg = count >= best && count > 1 ? '🏆 Record' : '✓ Journée validée';
   else if (count > 0) msg = `Valide pour passer à ${count + 1}`;
   else msg = 'Lance la chaîne';
 
@@ -118,28 +118,44 @@ function routineCard(today) {
 
 // ---------- Semaine ----------
 
-function dayStatus(k, today) {
-  const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
-  if (ss.some((s) => s.kind === 'run' && s.status === 'done')) return ['✓', 'run'];
-  if (ss.some((s) => s.kind === 'renfo' && s.status === 'done')) return ['✓', 'renfo'];
-  if (k === today) return ['●', 'now'];
-  if (!ss.length) return ['–', 'rest'];
-  if (k < today) return ['–', 'miss'];
-  return ['·', 'plan'];
-}
-
 function weekCard(today) {
   const mon = mondayOf(today);
+  const keys = weekKeys(mon);
   const km = weekKm(mon);
+  const days = keys.map((k) => {
+    const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
+    return {
+      k,
+      km: ss.filter((s) => s.kind === 'run' && s.status === 'done').reduce((t, s) => t + (Number(s.km) || 0), 0),
+      planned: ss.some((s) => s.kind === 'run' && s.status === 'planned' && !s.optional),
+      renfo: ss.some((s) => s.kind === 'renfo' && s.status === 'done'),
+      routine: dayValidated(k),
+    };
+  });
+  const max = Math.max(16, ...days.map((d) => d.km));
   const pct = Math.min(100, (km / KM_TARGET.max) * 100);
   const markPct = (KM_TARGET.min / KM_TARGET.max) * 100;
-  return `<a class="card wk" href="#/semaine">
-    <div class="strip">${weekKeys(mon).map((k, i) => {
-      const [sym, cls] = dayStatus(k, today);
-      return `<div class="d ${k === today ? 'today' : ''}"><span class="l">${JOURS[i].slice(0, 1)}</span><span class="s ${cls}">${sym}</span><span class="dot ${dayValidated(k) ? 'on' : ''}"></span></div>`;
-    }).join('')}</div>
-    <div class="km-line"><span><b>${fmtKm(km)}</b> km course</span><span class="muted">obj. ${KM_TARGET.min}-${KM_TARGET.max} km ›</span></div>
-    <div class="bar"><i style="width:${pct}%"></i><span class="mark" style="left:${markPct}%"></span></div>
+  const reached = km >= KM_TARGET.min;
+
+  return `<a class="card wk wk2" href="#/semaine">
+    <div class="wk2-top">
+      <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course</span></div>
+      <div class="wk2-goal">
+        <span>${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
+        <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i><b style="left:${markPct}%"></b></div>
+      </div>
+    </div>
+    <div class="wk2-bars">${days.map((d, i) => `
+      <div class="wb ${d.k === today ? 'today' : ''} ${d.k > today ? 'future' : ''}">
+        <span class="wb-km">${d.km ? fmtKm(d.km) : ''}</span>
+        <div class="wb-track">
+          ${d.km ? `<i class="wb-fill" style="height:${Math.max(8, (d.km / max) * 100).toFixed(0)}%"></i>` : ''}
+          ${!d.km && d.planned ? '<i class="wb-plan"></i>' : ''}
+        </div>
+        <span class="wb-d">${JOURS[i].slice(0, 1)}</span>
+        <span class="wb-dots"><i class="${d.renfo ? 'renfo' : ''}"></i><i class="${d.routine ? 'flame' : ''}"></i></span>
+      </div>`).join('')}
+    </div>
   </a>`;
 }
 
@@ -173,12 +189,15 @@ export function render(el) {
     const home = el.querySelector('.home');
     const tab = document.querySelector('.tabbar');
     if (!home || !tab) return;
-    home.classList.remove('fit1', 'fit2');
+    home.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
     const over = () => home.querySelector('.card.wk').getBoundingClientRect().bottom - tab.getBoundingClientRect().top + 8;
     if (over() > 0) home.classList.add('fit1');
     if (over() > 0) home.classList.add('fit2');
+    if (over() > 0) home.classList.add('fit3');
+    if (over() > 0) home.classList.add('fit4');
   };
   requestAnimationFrame(fit);
+  setTimeout(fit, 60);
   window.addEventListener('resize', fit);
 
   el.addEventListener('click', (e) => {

@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v3.2.0';
+const VERSION = 'v3.3.0';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -41,6 +41,7 @@ const ASSETS = [
   './js/health/intervals.js',
   './js/health/stats.js',
   './js/ui/chart.js',
+  './js/health/sleep.js',
 ];
 
 self.addEventListener('install', (event) => {

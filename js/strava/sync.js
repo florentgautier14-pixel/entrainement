@@ -101,17 +101,23 @@ export function applyToPlan() {
   return n;
 }
 
+// À (re)lire : sorties jamais analysées, et une seule nouvelle tentative pour
+// celles analysées par une ancienne version sans « best efforts » (records).
+const needsDetail = (a) => a.run && (!a.detail || (!(a.bestEfforts || []).length && !a.beRetried && a.km >= 1));
+
 async function fetchDetails(report, onProgress) {
   const pending = [...state.activities.values()]
-    .filter((a) => a.run && !a.detail)
+    .filter(needsDetail)
     .sort((a, b) => b.epoch - a.epoch);
   const todo = pending.slice(0, DETAIL_BUDGET);
   for (let i = 0; i < todo.length; i++) {
     onProgress(`Analyse des sorties ${i + 1}/${todo.length}…`);
-    const d = await api(`/activities/${todo[i].id}`);
+    const d = await api(`/activities/${todo[i].id}`, { include_all_efforts: true });
     await saveActivities([{
       ...todo[i],
       detail: true,
+      beRetried: true,
+      beRaw: (d.best_efforts || []).length,
       bestEfforts: (d.best_efforts || []).map((e) => ({ name: e.name, t: e.elapsed_time, pr: e.pr_rank || null })),
       segEfforts: (d.segment_efforts || []).map((e) => ({
         sid: e.segment.id, name: e.segment.name, t: e.elapsed_time, kom: e.kom_rank || null, pr: e.pr_rank || null,
