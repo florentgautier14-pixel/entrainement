@@ -119,6 +119,68 @@ function monthTotals(ym, idx, today) {
   };
 }
 
+/** Sorties de course du mois, enrichies des données Strava (durée, dénivelé). */
+function monthRuns(days, idx) {
+  const out = [];
+  for (const k of days) {
+    const inf = dayInfo(k, idx);
+    inf.runs.forEach((s) => {
+      const a = s.stravaId ? state.activities.get(s.stravaId) : null;
+      out.push({ date: k, name: s.stravaName || s.title, km: Number(s.km) || 0, moving: a ? a.moving : null, elev: a ? a.elev : null });
+    });
+    inf.extraRuns.forEach((a) => out.push({ date: k, name: a.name, km: a.km, moving: a.moving, elev: a.elev }));
+  }
+  return out;
+}
+
+const paceTxt = (sec, km) => {
+  if (!sec || !km) return '—';
+  const p = Math.round(sec / km);
+  return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`;
+};
+
+function extrasHtml(ym, idx, today, days) {
+  const runs = monthRuns(days, idx);
+  const timed = runs.filter((r) => r.moving);
+  const time = timed.reduce((t, r) => t + r.moving, 0);
+  const timedKm = timed.reduce((t, r) => t + r.km, 0);
+  const elev = runs.reduce((t, r) => t + (r.elev || 0), 0);
+
+  // 6 derniers mois (km de course par mois).
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(ym, i - 5));
+  const kms = months.map((mo) => monthTotals(mo, idx, today).km);
+  const max = Math.max(1, ...kms);
+
+  const stats = runs.length ? `
+    <div class="j-stats3">
+      <div><small>Temps de course</small><b>${time ? fmtDuration(time) : '—'}</b></div>
+      <div><small>Dénivelé +</small><b>${elev ? `${Math.round(elev)} m` : '—'}</b></div>
+      <div><small>Allure moyenne</small><b>${paceTxt(time, timedKm)}<span>${time ? ' /km' : ''}</span></b></div>
+    </div>` : '';
+
+  const chart = `
+    <h2 class="section-title">6 derniers mois</h2>
+    <div class="card j-months">${months.map((mo, i) => `
+      <div class="jm ${mo === ym ? 'cur' : ''}">
+        <span class="jm-v">${kms[i] ? Math.round(kms[i]) : ''}</span>
+        <div class="jm-track"><i style="height:${kms[i] ? Math.max(6, (kms[i] / max) * 100).toFixed(0) : 0}%"></i></div>
+        <span class="jm-l">${MOIS[Number(mo.slice(5)) - 1].replace('.', '')}</span>
+      </div>`).join('')}
+    </div>`;
+
+  const list = runs.length ? `
+    <h2 class="section-title">Sorties du mois</h2>
+    <div class="card j-list">${runs.slice().reverse().map((r) => `
+      <button class="jl" data-day="${r.date}">
+        <span class="jl-d"><b>${fromKey(r.date).getDate()}</b>${JOURS[weekday(r.date) - 1]}</span>
+        <span class="jl-n">${esc(r.name)}<small>${r.moving ? `${fmtDuration(r.moving)} · ${paceTxt(r.moving, r.km)} /km${r.elev ? ` · ${Math.round(r.elev)} m D+` : ''}` : 'saisie manuelle'}</small></span>
+        <span class="jl-km">${fmtKm(r.km)}<small>km</small></span>
+      </button>`).join('')}
+    </div>` : '';
+
+  return stats + chart + list;
+}
+
 export function render(el) {
   const today = todayKey();
   if (!month) month = today.slice(0, 7);
@@ -175,6 +237,7 @@ export function render(el) {
       ${tot.longest ? `<div><span>🏔️</span><div><small>Plus longue sortie</small><b>${fmtKm(tot.longest.km)} km</b><small>${esc(tot.longest.name)} · ${fmtShort(tot.longest.date)}</small></div></div>` : ''}
       ${bestWeek ? `<div><span>📈</span><div><small>Meilleure semaine</small><b>${fmtKm(bestWeek)} km</b></div></div>` : ''}
     </div>
+    ${extrasHtml(month, idx, today, days)}
     <p class="hint">Touche un jour pour le détail · glisse à gauche / droite pour changer de mois.</p>
   `;
 

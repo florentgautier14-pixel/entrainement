@@ -750,3 +750,28 @@ input[type=time] { background: var(--surface-2); color: var(--text); border: 1px
 .home.fit4 .ft small { display: none; }
 .home.fit4 .rt-best { display: none; }
 .home.fit4 .home .date, .home.fit4 .date { font-size: 21px; }
+
+/* ============ Journal : sous le calendrier (v3.4) ============ */
+.j-stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.j-stats3 > div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; min-width: 0; }
+.j-stats3 small { display: block; font-size: 11px; color: var(--muted); }
+.j-stats3 b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+.j-stats3 b span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.j-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px 12px 10px; }
+.jm { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.jm-v { font-size: 12px; font-weight: 750; color: var(--muted); height: 15px; font-variant-numeric: tabular-nums; }
+.jm.cur .jm-v { color: var(--run); }
+.jm-track { position: relative; width: 100%; max-width: 38px; height: 90px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
+.jm-track i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 9px 9px 0 0; background: rgba(77, 163, 255, .45); }
+.jm.cur .jm-track i { background: linear-gradient(180deg, #7fbcff, #2f7fd6); }
+.jm-l { font-size: 12px; color: var(--muted); font-weight: 650; text-transform: capitalize; }
+.jm.cur .jm-l { color: var(--text); }
+.j-list { padding: 2px 12px; }
+.jl { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 0; border-top: 1px solid var(--border); }
+.jl:first-child { border-top: 0; }
+.jl-d { width: 38px; flex: none; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.1; }
+.jl-d b { display: block; font-size: 18px; color: var(--text); }
+.jl-n { flex: 1; min-width: 0; font-weight: 650; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jl-n small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.jl-km { text-align: right; font-size: 18px; font-weight: 800; color: var(--run); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.jl-km small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }

@@ -12,17 +12,35 @@ export const DISTANCES = [
   { key: 'Marathon', label: 'Marathon', km: 42.195 },
 ];
 
-// L'API Strava nomme les distances « 1k », « 5k », « Half-Marathon »… : on compare
-// sans tenir compte de la casse ni de la ponctuation.
-const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-const BY_NORM = new Map(DISTANCES.map((d) => [norm(d.key), d.key]));
+// Strava traduit les noms des « best efforts » dans la langue du compte
+// (« 5 km », « Semi-marathon »… en français, « 5k », « Half-Marathon » en anglais).
+// On reconnaît donc d'abord un effort à sa distance en mètres, puis à son nom.
+const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+const ALIASES = {
+  '1K': ['1k', '1km'],
+  '5K': ['5k', '5km'],
+  '10K': ['10k', '10km'],
+  '15K': ['15k', '15km'],
+  'Half-Marathon': ['halfmarathon', 'semimarathon', 'semi', 'mediamaraton', 'halbmarathon'],
+  'Marathon': ['marathon', 'maraton'],
+};
+const BY_NORM = new Map(Object.entries(ALIASES).flatMap(([key, names]) => names.map((n) => [n, key])));
+const BY_METERS = DISTANCES.map((d) => [d.km * 1000, d.key]);
+
+export function distanceKey(e) {
+  if (e.d) {
+    const hit = BY_METERS.find(([m]) => Math.abs(e.d - m) <= m * 0.01);
+    if (hit) return hit[1];
+  }
+  return BY_NORM.get(norm(e.name)) || null;
+}
 
 /** Tous les best efforts, regroupés par distance. */
 function effortsByDistance() {
   const map = new Map(DISTANCES.map((d) => [d.key, []]));
   for (const a of state.activities.values()) {
     for (const e of a.bestEfforts || []) {
-      const key = BY_NORM.get(norm(e.name));
+      const key = distanceKey(e);
       if (key) map.get(key).push({ t: e.t, date: a.date, id: a.id, name: a.name });
     }
   }

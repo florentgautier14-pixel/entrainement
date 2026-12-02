@@ -29,6 +29,11 @@
 - [x] Carte « Cette semaine » de l'accueil en barres de km par jour.
 - [x] Records : best efforts redemandés à Strava (include_all_efforts) + diagnostic dans Perfs.
 
+## Fait en v3.4
+
+- [x] Records : Strava traduit les noms des distances (« 5 km », « Semi-marathon ») → reconnaissance par distance en mètres + noms FR/EN.
+- [x] Journal : temps de course, D+, allure moyenne du mois, 6 derniers mois en barres, liste des sorties du mois.
+
 ## À décider
 
 - Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :

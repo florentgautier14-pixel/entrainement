@@ -118,7 +118,7 @@ async function fetchDetails(report, onProgress) {
       detail: true,
       beRetried: true,
       beRaw: (d.best_efforts || []).length,
-      bestEfforts: (d.best_efforts || []).map((e) => ({ name: e.name, t: e.elapsed_time, pr: e.pr_rank || null })),
+      bestEfforts: (d.best_efforts || []).map((e) => ({ name: e.name, d: e.distance, t: e.elapsed_time, pr: e.pr_rank || null })),
       segEfforts: (d.segment_efforts || []).map((e) => ({
         sid: e.segment.id, name: e.segment.name, t: e.elapsed_time, kom: e.kom_rank || null, pr: e.pr_rank || null,
       })),
