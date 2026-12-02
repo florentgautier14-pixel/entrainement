@@ -90,6 +90,17 @@ async function analyse(env, id, { force = false } = {}) {
     return null;
   }
   const day = a.start_date_local.slice(0, 10);
+
+  // Sans clé API Claude : la sortie attend dans la file « à analyser » ; une routine
+  // Claude (abonnement) la récupère via /coach/inbox et renvoie l'analyse.
+  if (!env.ANTHROPIC_API_KEY) {
+    const pending = ((await env.KV.get('pending', 'json')) || []).filter((p) => p.id !== a.id);
+    pending.push({ id: a.id, sport: a.sport_type, name: a.name, date: day, km: Math.round(a.distance / 100) / 10 });
+    await env.KV.put('pending', JSON.stringify(pending.slice(-20)));
+    await env.KV.put(`done:${id}`, 'pending', { expirationTtl: 90 * DAY });
+    return null;
+  }
+
   const after = Math.floor(Date.parse(a.start_date) / 1000) - 28 * DAY;
   const list = await stravaApi(env, '/athlete/activities', { after, per_page: 100 });
   const recent = list.filter((x) => x.id !== a.id).map(summaryActivity);
@@ -212,6 +223,7 @@ async function pollTick(env, now) {
 }
 
 async function reviewTick(env, now) {
+  if (!env.ANTHROPIC_API_KEY) return; // sans clé API : le bilan est fait par la routine Claude
   if (now.wd !== 7 || now.mins < 19 * 60) return;
   const key = `review:${now.date}`;
   if (await env.KV.get(key)) return;
@@ -256,6 +268,55 @@ async function route(request, env, ctx, url) {
     return json({ ok: true });
   }
 
+  // Routine Claude (abonnement) : récupère le travail et dépose les analyses.
+  if (pathname.startsWith('/coach/inbox') || pathname.startsWith('/coach/insight')) {
+    const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!env.COACH_TOKEN || token !== env.COACH_TOKEN) return json({ error: 'Non autorisé.' }, 401);
+
+    if (pathname === '/coach/inbox' && method === 'GET') {
+      const now = local(env);
+      const insights = (await env.KV.get('insights', 'json')) || [];
+      const weekId = `week-${mondayOf(now.date)}`;
+      return json({
+        now: now.date,
+        timezone: env.TIMEZONE,
+        context: (await env.KV.get('ctx', 'json')) || {},
+        pending: (await env.KV.get('pending', 'json')) || [],
+        reviewDue: now.wd === 7 && now.mins >= 17 * 60 && !insights.some((i) => i.id === weekId),
+        reviewId: weekId,
+        recent: insights.slice(0, 8).map((i) => ({ id: i.id, type: i.type, date: i.date, title: i.title, headline: i.headline })),
+      });
+    }
+    if (pathname === '/coach/insight' && method === 'POST') {
+      const type = body.type === 'review' ? 'review' : 'activity';
+      if (!body.headline || !body.body) return json({ error: 'headline et body requis.' }, 400);
+      const now = local(env);
+      const insight = {
+        id: type === 'review' ? `week-${mondayOf(now.date)}` : `act-${body.activityId}`,
+        type,
+        activityId: body.activityId || null,
+        sport: body.sport || null,
+        date: body.date || now.date,
+        title: body.title || (type === 'review' ? 'Bilan du coach' : 'Sortie'),
+        km: body.km || null,
+        headline: String(body.headline).slice(0, 160),
+        body: String(body.body).slice(0, 6000),
+        createdAt: Date.now(),
+        source: 'routine',
+      };
+      await saveInsight(env, insight);
+      if (type === 'activity') {
+        const pending = ((await env.KV.get('pending', 'json')) || []).filter((p) => String(p.id) !== String(body.activityId));
+        await env.KV.put('pending', JSON.stringify(pending));
+        await env.KV.put(`done:${body.activityId}`, '1', { expirationTtl: 90 * DAY });
+      }
+      const icon = type === 'review' ? '🧠' : /Ride/.test(insight.sport || '') ? '🚴' : '🏃';
+      const push = await sendPush(env, { title: `${icon} ${type === 'review' ? 'Bilan du coach' : insight.title}`, body: insight.headline, url: `${env.APP_URL}#/coach`, tag: insight.id });
+      return json({ ok: true, id: insight.id, push });
+    }
+    return json({ error: 'Introuvable' }, 404);
+  }
+
   // Protégées (appli appairée)
   if (!(await isAuthorized(request, env))) return json({ error: 'Non autorisé : appaire l’appli dans les réglages.' }, 401);
 
@@ -268,6 +329,8 @@ async function route(request, env, ctx, url) {
       intervals: !!env.INTERVALS_API_KEY,
       claude: !!env.ANTHROPIC_API_KEY,
       queue: ((await env.KV.get('queue', 'json')) || []).length,
+      pending: ((await env.KV.get('pending', 'json')) || []).length,
+      routine: !!env.COACH_TOKEN,
     });
   }
   if (pathname === '/push/subscribe' && method === 'POST') {
@@ -315,8 +378,12 @@ async function route(request, env, ctx, url) {
   return json({ error: 'Introuvable' }, 404);
 }
 
+// Secrets saisis en ligne de commande : on retire espaces et retours à la ligne parasites.
+const clean = (env) => Object.fromEntries(Object.entries(env).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, rawEnv, ctx) {
+    const env = clean(rawEnv);
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
     try {
@@ -326,7 +393,7 @@ export default {
       return withCors(json({ error: e.message }, 500), cors);
     }
   },
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(tick(env));
+  async scheduled(event, rawEnv, ctx) {
+    ctx.waitUntil(tick(clean(rawEnv)));
   },
 };

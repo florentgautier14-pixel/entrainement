@@ -1,6 +1,6 @@
 // Coach : analyses de Claude (chaque sortie running / vélo) et bilan de progression.
 import { fmtShort, fmtKm } from '../dates.js';
-import { isPaired, getInsights, fetchInsights, markInsightsSeen, requestReview, requestAnalyze } from '../server.js';
+import { isPaired, getServer, getInsights, fetchInsights, markInsightsSeen, requestReview, requestAnalyze } from '../server.js';
 import { syncCoach } from '../coach-context.js';
 import { esc, refresh, toast } from '../ui/components.js';
 
@@ -63,11 +63,12 @@ export function render(el) {
       <div class="wk-title"><b>Coach</b><small>Analyses par Claude</small></div>
       ${isPaired() ? '<button class="icon-btn" data-act="reload" aria-label="Actualiser">↻</button>' : '<span style="width:42px"></span>'}
     </div>
-    ${isPaired() ? `
+    ${isPaired() && !getServer().claudeApi ? `<p class="hint" style="margin:0 4px 12px">🧠 Analyses rédigées par ta routine Claude (abonnement), deux fois par jour, et bilan chaque dimanche soir. Une notification arrive à chaque nouvelle analyse.</p>` : ''}
+    ${isPaired() && getServer().claudeApi ? `
       <div class="actions" style="margin:0 0 12px">
         <button class="btn" data-act="review" ${busy ? 'disabled' : ''}>${busy === 'review' ? '⏳ Bilan en cours…' : '🧠 Bilan maintenant'}</button>
         <button class="btn" data-act="analyze" ${busy ? 'disabled' : ''}>${busy === 'analyze' ? '⏳ Analyse…' : '🏃 Dernière sortie'}</button>
-      </div>` : `
+      </div>` : isPaired() ? '' : `
       <a class="card connect-card" href="#/reglages"><div class="sess-ico">🧠</div><div class="sess-main"><b>Relie le serveur</b><div class="sess-detail">Réglages → Serveur : analyses de Claude après chaque sortie, bilan du dimanche, notifications.</div></div></a>`}
     ${reviews[0] ? `<h2 class="section-title">Dernier bilan</h2>${insightCard(reviews[0])}` : ''}
     ${acts.length ? `<h2 class="section-title">Sorties analysées</h2>${acts.slice(0, 20).map(insightCard).join('')}` : ''}

@@ -8,7 +8,7 @@ import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect
 import { sync, isSyncing, resetSync } from '../strava/sync.js';
 import { ago } from './perfs.js';
 import { getIntervals, saveIntervals, isHealthConnected, testKey, syncHealth, isHealthSyncing, resetHealth, disconnectHealth } from '../health/intervals.js';
-import { SERVER_DEFAULT, getServer, isPaired, pair, unpair, enablePush, testPush, serverStatus } from '../server.js';
+import { SERVER_DEFAULT, getServer, saveServer, isPaired, pair, unpair, enablePush, testPush, serverStatus } from '../server.js';
 import { syncCoach } from '../coach-context.js';
 
 let editing = false;
@@ -192,7 +192,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.0</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.1</p>
   `;
 
   el.querySelector('#wakeTime').addEventListener('change', (e) => {
@@ -302,6 +302,7 @@ export function render(el) {
       const box = document.querySelector('#srvStatus');
       if (!box) return;
       const ok = (v) => (v ? '✓' : '✗');
+      saveServer({ claudeApi: !!st.claude });
       box.innerHTML = `Strava <b>${ok(st.strava)}</b> · webhook <b>${ok(st.webhook)}</b> · Garmin <b>${ok(st.intervals)}</b> · Claude <b>${ok(st.claude)}</b> · ${st.notifications} appareil${st.notifications > 1 ? 's' : ''}`;
     }).catch((err) => {
       const box = document.querySelector('#srvStatus');
