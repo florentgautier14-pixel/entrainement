@@ -355,7 +355,15 @@ async function route(request, env, ctx, url) {
         await env.KV.put(`done:${body.activityId}`, '1', { expirationTtl: 90 * DAY });
       }
       const icon = type === 'review' ? '🧠' : /Ride/.test(insight.sport || '') ? '🚴' : '🏃';
-      const push = await sendPush(env, { title: `${icon} ${type === 'review' ? 'Bilan du coach' : insight.title}`, body: insight.headline, url: `${env.APP_URL}#/coach`, tag: insight.id });
+      // Notification dépliable : résumé + début du texte (Markdown simplifié en texte brut).
+      const plain = insight.body.replace(/^#+\s*/gm, '').replace(/\*\*/g, '').replace(/^[-•*]\s+/gm, '• ').trim();
+      const excerpt = plain.length > 380 ? `${plain.slice(0, 377).replace(/\s+\S*$/, '')}…` : plain;
+      const push = await sendPush(env, {
+        title: `${icon} ${type === 'review' ? 'Bilan du coach' : insight.title}`,
+        body: `${insight.headline}\n\n${excerpt}`,
+        url: `${env.APP_URL}#/coach`,
+        tag: insight.id,
+      });
       return json({ ok: true, id: insight.id, push });
     }
     return json({ error: 'Introuvable' }, 404);
