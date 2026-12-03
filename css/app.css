@@ -796,3 +796,64 @@ input[type=time] { background: var(--surface-2); color: var(--text); border: 1px
 textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; font: inherit; font-size: 14px; resize: vertical; }
 .srv-status { font-size: 13px; color: var(--muted); margin-top: 8px; }
 .srv-status b { color: var(--text); font-weight: 650; }
+
+/* ============ Météo + semaine prochaine (v4.2) ============ */
+.wk2-link { display: block; }
+.wx-row, .wn-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wx-row { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
+.wx { display: flex; flex-direction: column; align-items: center; line-height: 1.1; min-width: 0; padding: 2px 0; border-radius: 8px; }
+.wx:active { background: var(--surface-2); }
+.wx.empty { min-height: 1px; }
+.wx-i { font-size: clamp(15px, calc(1.2vh + 6px), 19px); }
+.wx-t { font-size: 12px; font-weight: 750; font-variant-numeric: tabular-nums; margin-top: 1px; }
+.wx-w { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wx-w small { font-size: 8px; margin-left: 1px; }
+.wx-w.hi { color: var(--flame); font-weight: 700; }
+.wx-setup { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 13px; color: var(--muted); }
+.card.wk-next { padding: clamp(8px, calc(3vh - 16px), 12px) clamp(12px, calc(3vh - 11px), 16px); margin-top: 8px; }
+.wn-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 4px; }
+.wn-head .btn.link { min-height: 24px; padding: 0 2px; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.wn { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.wn-d { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1; text-align: center; }
+.wn-d small { display: block; font-size: 10px; font-weight: 600; color: var(--faint); margin-top: 1px; }
+.wn-s { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 34px; }
+.sc { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 5px; border-radius: 6px; line-height: 1.35; }
+.sc.run { background: var(--run-bg); color: var(--run); }
+.sc.run.main { background: var(--run); color: #04213f; }
+.sc.renfo { background: var(--renfo-bg); color: var(--renfo); font-size: 10px; }
+.sc.opt { opacity: .65; }
+.sc.rest { color: var(--faint); }
+.wn .wx { padding: 0; }
+.wn-legend { margin-top: 6px; font-size: 10px; color: var(--faint); text-align: center; }
+.wxd { display: grid; grid-template-columns: 74px 28px 1fr auto; align-items: center; gap: 8px; padding: 9px 4px; border-top: 1px solid var(--border); }
+.wxd.on { background: var(--surface-2); border-radius: 10px; }
+.wxd-d { font-size: 13px; font-weight: 650; }
+.wxd-i { font-size: 20px; text-align: center; }
+.wxd-m b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.wxd-m small, .wxd-w small { display: block; font-size: 11.5px; color: var(--muted); }
+.wxd-w { text-align: right; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wxd-w.hi { color: var(--flame); }
+/* Resserrage supplémentaire */
+.home.fit5 .wn-legend { display: none; }
+.home.fit5 .wx-w small { display: none; }
+.home.fit5 .wn-s { min-height: 0; }
+.home.fit6 .section-title { margin-top: 6px; margin-bottom: 3px; }
+.home.fit6 .wb-track { height: 20px; }
+.home.fit6 .bed-line { display: none; }
+/* Semaine prochaine plus compacte */
+.wn-d small { display: inline; margin: 0; }
+.wn-s { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 18px; }
+.sc { font-size: 10px; padding: 1px 4px; }
+.wn .wx-w { display: none; }
+.wn .wx-i { font-size: 16px; }
+.wn-head { margin-bottom: 2px; }
+.home.fit6 .bed-line { display: flex; }
+.home.fit6 .bed-line small { display: none; }
+.home.fit6 .wx-row { margin-top: 3px; padding-top: 3px; }
+.home.fit6 .sec-routine { display: none; }
+.wx-w i { font-style: normal; font-size: 8px; margin-right: 1px; }
+.home.fit6 .wk2-total b { font-size: 20px; }
+.home.fit6 .wk2-bars { margin-top: 4px; }
+.home.fit6 .wb-track { height: 16px; }
+.home.fit6 .card.wk-next { padding-top: 6px; padding-bottom: 6px; }
+.home.fit6 .wn-head { margin-bottom: 0; }

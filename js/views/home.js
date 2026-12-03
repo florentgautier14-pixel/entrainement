@@ -5,11 +5,13 @@ import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession
 import { SUNDAY_VARIANTS, SLOT_LABEL, KM_TARGET } from '../data/program.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
-import { esc, refresh, haptic, toast, ICON_GEAR } from '../ui/components.js';
+import { esc, refresh, haptic, toast, openSheet, ICON_GEAR } from '../ui/components.js';
 import { doneFlow, openActions, openAdd } from '../ui/session-sheet.js';
 import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
 import { unreadInsights } from '../server.js';
+import { getWeather, getWeatherLoc, weatherIcon, weatherLabel, windDir } from '../weather.js';
+import { setWeek } from './week.js';
 
 function connectCard() {
   if (isConnected() || getMeta('stravaCardDismissed')) return '';
@@ -119,6 +121,43 @@ function routineCard(today) {
 
 // ---------- Semaine ----------
 
+// ---------- Météo ----------
+
+function wxCell(k) {
+  const w = getWeather().days[k];
+  if (!w) return '<span class="wx empty"></span>';
+  const windy = w.wind >= 30 || w.gust >= 50;
+  return `<button class="wx" data-act="wx" data-day="${k}" aria-label="Météo du ${fmtShort(k)}">
+    <span class="wx-i">${weatherIcon(w.code)}</span>
+    <span class="wx-t">${Math.round(w.tmax)}°</span>
+    <span class="wx-w ${windy ? 'hi' : ''}"><i>💨</i>${Math.round(w.wind)}</span>
+  </button>`;
+}
+
+const wxSetup = () => '<a class="wx-setup" href="#/reglages">🌦️ Ajoute ta ville pour la météo ›</a>';
+
+function openWeather(day) {
+  const days = getWeather().days;
+  const today = todayKey();
+  const from = day && day < today ? day : today;
+  const keys = Array.from({ length: 16 }, (_, i) => addDays(from, i)).filter((k) => days[k]);
+  const loc = getWeatherLoc();
+  const html = `<h3>Météo${loc ? ` · ${esc(loc.name)}` : ''}</h3>
+    <div class="sub">Prévisions Open-Meteo, mises à jour toutes les 3 h</div>
+    ${keys.map((k) => {
+      const w = days[k];
+      return `<div class="wxd ${k === day ? 'on' : ''}">
+        <span class="wxd-d">${fmtShort(k)}</span>
+        <span class="wxd-i">${weatherIcon(w.code)}</span>
+        <span class="wxd-m"><b>${Math.round(w.tmin)}° / ${Math.round(w.tmax)}°</b><small>${weatherLabel(w.code)}${w.rainProb != null ? ` · pluie ${w.rainProb} %` : ''}${w.rain ? ` (${String(Math.round(w.rain * 10) / 10).replace('.', ',')} mm)` : ''}</small></span>
+        <span class="wxd-w ${w.wind >= 30 || w.gust >= 50 ? 'hi' : ''}">${Math.round(w.wind)} km/h<small>${windDir(w.dir)} · raf. ${Math.round(w.gust)}</small></span>
+      </div>`;
+    }).join('')}`;
+  openSheet(html, () => {});
+}
+
+// ---------- Semaine en cours (barres + météo) ----------
+
 function weekCard(today) {
   const mon = mondayOf(today);
   const keys = weekKeys(mon);
@@ -137,27 +176,66 @@ function weekCard(today) {
   const pct = Math.min(100, (km / KM_TARGET.max) * 100);
   const markPct = (KM_TARGET.min / KM_TARGET.max) * 100;
   const reached = km >= KM_TARGET.min;
+  const hasWx = !!getWeatherLoc();
 
-  return `<a class="card wk wk2" href="#/semaine">
-    <div class="wk2-top">
-      <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course</span></div>
-      <div class="wk2-goal">
-        <span>${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
-        <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i><b style="left:${markPct}%"></b></div>
-      </div>
-    </div>
-    <div class="wk2-bars">${days.map((d, i) => `
-      <div class="wb ${d.k === today ? 'today' : ''} ${d.k > today ? 'future' : ''}">
-        <span class="wb-km">${d.km ? fmtKm(d.km) : ''}</span>
-        <div class="wb-track">
-          ${d.km ? `<i class="wb-fill" style="height:${Math.max(8, (d.km / max) * 100).toFixed(0)}%"></i>` : ''}
-          ${!d.km && d.planned ? '<i class="wb-plan"></i>' : ''}
+  return `<div class="card wk wk2">
+    <a class="wk2-link" href="#/semaine">
+      <div class="wk2-top">
+        <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course</span></div>
+        <div class="wk2-goal">
+          <span>${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
+          <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i><b style="left:${markPct}%"></b></div>
         </div>
-        <span class="wb-d">${JOURS[i].slice(0, 1)}</span>
-        <span class="wb-dots"><i class="${d.renfo ? 'renfo' : ''}"></i><i class="${d.routine ? 'flame' : ''}"></i></span>
-      </div>`).join('')}
-    </div>
-  </a>`;
+      </div>
+      <div class="wk2-bars">${days.map((d, i) => `
+        <div class="wb ${d.k === today ? 'today' : ''} ${d.k > today ? 'future' : ''}">
+          <span class="wb-km">${d.km ? fmtKm(d.km) : ''}</span>
+          <div class="wb-track">
+            ${d.km ? `<i class="wb-fill" style="height:${Math.max(8, (d.km / max) * 100).toFixed(0)}%"></i>` : ''}
+            ${!d.km && d.planned ? '<i class="wb-plan"></i>' : ''}
+          </div>
+          <span class="wb-d">${JOURS[i].slice(0, 1)}</span>
+          <span class="wb-dots"><i class="${d.renfo ? 'renfo' : ''}"></i><i class="${d.routine ? 'flame' : ''}"></i></span>
+        </div>`).join('')}
+      </div>
+    </a>
+    ${hasWx ? `<div class="wx-row">${keys.map(wxCell).join('')}</div>` : wxSetup()}
+  </div>`;
+}
+
+// ---------- Semaine prochaine (codes de séance + météo) ----------
+
+/** Code court d'une séance : SL, SG, EF, LD, EFc… ou la lettre du renfo. */
+function sessionCode(s) {
+  if (s.kind === 'renfo') return { c: s.renfo || 'R', cls: 'renfo' };
+  if (s.variant === 'solo') return { c: 'SL', cls: 'run main' };
+  if (s.variant === 'groupe') return { c: 'SG', cls: 'run main' };
+  const t = (s.title || '').toLowerCase();
+  if (t.includes('ligne')) return { c: 'LD', cls: 'run' };
+  if (t.includes('court')) return { c: 'EFc', cls: 'run' };
+  if (t.includes('fraction') || t.includes('vma')) return { c: 'VMA', cls: 'run' };
+  if (t.includes('seuil')) return { c: 'SE', cls: 'run' };
+  return { c: 'EF', cls: 'run' };
+}
+
+function nextWeekCard(today) {
+  const mon = addDays(mondayOf(today), 7);
+  ensureWeek(mon);
+  const keys = weekKeys(mon);
+  const hasWx = !!getWeatherLoc();
+  return `<div class="card wk-next">
+    <div class="wn-head"><span>Semaine prochaine</span><button class="btn link" data-act="next-week">Voir ›</button></div>
+    <div class="wn-grid">${keys.map((k, i) => {
+      const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
+      const codes = ss.map((s) => ({ ...sessionCode(s), opt: s.optional }));
+      return `<div class="wn">
+        <span class="wn-d">${JOURS[i].slice(0, 1)} <small>${Number(k.slice(8))}</small></span>
+        <span class="wn-s">${codes.length ? codes.map((c) => `<i class="sc ${c.cls} ${c.opt ? 'opt' : ''}">${c.c}</i>`).join('') : '<i class="sc rest">—</i>'}</span>
+        ${hasWx ? wxCell(k) : ''}
+      </div>`;
+    }).join('')}</div>
+    <div class="wn-legend">SL sortie longue · SG groupe · EF endurance · LD lignes droites · A–E renfo</div>
+  </div>`;
 }
 
 export function render(el) {
@@ -180,10 +258,11 @@ export function render(el) {
     ${todayCard(today, sessions)}
     <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails ›</a></h2>
     ${summaryCard(today)}
-    <h2 class="section-title">Routine du jour</h2>
+    <h2 class="section-title sec-routine">Routine du jour</h2>
     ${routineCard(today)}
     <h2 class="section-title sec-tall">Cette semaine</h2>
     ${weekCard(today)}
+    ${nextWeekCard(today)}
   </div>`;
 
   // Filet de sécurité : si l'accueil dépasse l'écran, on resserre d'un ou deux crans.
@@ -191,12 +270,14 @@ export function render(el) {
     const home = el.querySelector('.home');
     const tab = document.querySelector('.tabbar');
     if (!home || !tab) return;
-    home.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
-    const over = () => home.querySelector('.card.wk').getBoundingClientRect().bottom - tab.getBoundingClientRect().top + 8;
+    home.classList.remove('fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6');
+    const over = () => home.lastElementChild.getBoundingClientRect().bottom - tab.getBoundingClientRect().top + 8;
     if (over() > 0) home.classList.add('fit1');
     if (over() > 0) home.classList.add('fit2');
     if (over() > 0) home.classList.add('fit3');
     if (over() > 0) home.classList.add('fit4');
+    if (over() > 0) home.classList.add('fit5');
+    if (over() > 0) home.classList.add('fit6');
   };
   requestAnimationFrame(fit);
   setTimeout(fit, 60);
@@ -217,6 +298,8 @@ export function render(el) {
       case 'restore': restoreSession(s.id); return refresh();
       case 'variant': setVariant(s.id, s.variant === 'solo' ? 'groupe' : 'solo'); haptic(10); return refresh();
       case 'add': return openAdd(today);
+      case 'wx': return openWeather(btn.dataset.day);
+      case 'next-week': setWeek(addDays(mondayOf(today), 7)); location.hash = '#/semaine'; return;
       case 'dismiss-strava': setMeta('stravaCardDismissed', true); return refresh();
       case 'pushups': {
         const before = currentStreak(today).todayOk;

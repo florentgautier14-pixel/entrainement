@@ -12,6 +12,7 @@ import * as perfs from './views/perfs.js';
 import * as forme from './views/forme.js';
 import * as coach from './views/coach.js';
 import { syncCoach } from './coach-context.js';
+import { refreshWeather } from './weather.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
@@ -34,6 +35,7 @@ async function autoSync(force = false) {
   // Données de forme (Intervals.icu) : en parallèle, sans message sauf erreur de clé.
   // Contexte du coach (programme, routine, séances) + analyses de Claude.
   syncCoach().then((list) => { if (list) autoRefresh(); });
+  refreshWeather().then((d) => { if (d) autoRefresh(); });
   const h = syncHealthIfStale();
   if (h) h.then((r) => { if (r.error && /refusée/.test(r.error)) toast(r.error); autoRefresh(); });
   const p = force ? sync() : syncIfStale();

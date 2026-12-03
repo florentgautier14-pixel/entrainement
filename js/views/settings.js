@@ -10,6 +10,7 @@ import { ago } from './perfs.js';
 import { getIntervals, saveIntervals, isHealthConnected, testKey, syncHealth, isHealthSyncing, resetHealth, disconnectHealth } from '../health/intervals.js';
 import { SERVER_DEFAULT, getServer, saveServer, isPaired, pair, unpair, enablePush, testPush, serverStatus } from '../server.js';
 import { syncCoach } from '../coach-context.js';
+import { getWeatherLoc, searchCity, setWeatherLoc, useGps } from '../weather.js';
 
 let editing = false;
 
@@ -143,6 +144,15 @@ export function render(el) {
 
     <h2 class="section-title">Programme</h2>
     <div class="card">
+      <div class="field" style="flex-wrap:wrap">
+        <div class="fl-l">Météo<small>${getWeatherLoc() ? `📍 ${esc(getWeatherLoc().name)}${getWeatherLoc().region ? `, ${esc(getWeatherLoc().region)}` : ''}` : 'Choisis ta ville (ou ta position) pour la météo de l’accueil'}</small></div>
+        <div style="display:flex;gap:6px;width:100%">
+          <input type="text" id="wxCity" placeholder="Ville" autocomplete="off" style="max-width:none;flex:1">
+          <button class="btn small" data-act="wx-search">Chercher</button>
+          <button class="btn small" data-act="wx-gps" aria-label="Utiliser ma position">📍</button>
+        </div>
+        <div id="wxResults" style="width:100%"></div>
+      </div>
       <div class="field">
         <div class="fl-l">Heure de lever en semaine<small>Sert à calculer l'heure de coucher conseillée (soirs du dimanche au jeudi)</small></div>
         <input type="time" id="wakeTime" value="${getMeta('wakeTime', '06:45')}">
@@ -192,8 +202,39 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.1</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.2</p>
   `;
+
+  // ----- Météo : ville ou position -----
+  let wxFound = [];
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !b.dataset.act.startsWith('wx-')) return;
+    const box = el.querySelector('#wxResults');
+    try {
+      if (b.dataset.act === 'wx-search') {
+        const q = el.querySelector('#wxCity').value.trim();
+        if (q.length < 2) return toast('Tape au moins 2 lettres.');
+        wxFound = await searchCity(q);
+        box.innerHTML = wxFound.length
+          ? wxFound.map((c, n) => `<button class="opt" data-act="wx-pick" data-n="${n}"><span class="oi">📍</span>${esc(c.name)}<small class="muted" style="margin-left:6px">${esc(c.region)}</small></button>`).join('')
+          : '<p class="hint">Aucune ville trouvée.</p>';
+      }
+      if (b.dataset.act === 'wx-pick') {
+        await setWeatherLoc(wxFound[Number(b.dataset.n)]);
+        toast('Météo configurée ✓');
+        refresh();
+      }
+      if (b.dataset.act === 'wx-gps') {
+        const loc = await useGps();
+        await setWeatherLoc(loc);
+        toast('Météo configurée sur ta position ✓');
+        refresh();
+      }
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   el.querySelector('#wakeTime').addEventListener('change', (e) => {
     if (!e.target.value) return;
