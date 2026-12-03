@@ -124,7 +124,8 @@ async function analyse(env, id, { force = false } = {}) {
   return insight;
 }
 
-async function review(env) {
+/** Données des 8 dernières semaines (activités Strava par semaine + sommeil / VFC Garmin). */
+async function reviewData(env) {
   const now = local(env);
   const since = addDays(mondayOf(now.date), -49); // 8 semaines (celle-ci comprise)
   const after = Math.floor(Date.parse(`${since}T00:00:00Z`) / 1000);
@@ -154,8 +155,18 @@ async function review(env) {
     }));
   } catch (e) { console.warn(e); }
 
+  return {
+    weeks: Object.values(weeks).sort((a, b) => a.semaine_du.localeCompare(b.semaine_du)),
+    activities: acts,
+    wellnessWeeks: wellnessWeeks.sort((a, b) => a.semaine_du.localeCompare(b.semaine_du)),
+  };
+}
+
+async function review(env) {
+  const now = local(env);
+  const data = await reviewData(env);
   const ctx = (await env.KV.get('ctx', 'json')) || {};
-  const r = await weeklyReview(env, { weeks: Object.values(weeks).sort((a, b) => a.semaine_du.localeCompare(b.semaine_du)), activities: acts, wellnessWeeks, ctx });
+  const r = await weeklyReview(env, { ...data, ctx });
   const insight = { id: `week-${mondayOf(now.date)}`, type: 'review', date: now.date, title: 'Bilan du coach', headline: r.headline, body: r.body, createdAt: Date.now() };
   await saveInsight(env, insight);
   await sendPush(env, { title: '🧠 Bilan du coach', body: r.headline, url: `${env.APP_URL}#/coach`, tag: insight.id });
@@ -181,13 +192,13 @@ async function bedtimeTick(env, now) {
   }
   const notify = ((plan.notifyMins % 1440) + 1440) % 1440;
   if (!plan.sent && now.mins >= notify && now.mins < notify + 30) {
-    await sendPush(env, {
+    const r = await sendPush(env, {
       title: `🌙 Coucher à ${fmtClock(plan.bedMins)}`,
       body: `Dans 30 min. Lever ${plan.wake}, ${plan.sleep} de sommeil pour viser un score ≥ 90.`,
       url: `${env.APP_URL}#/forme`,
       tag: key,
     });
-    plan.sent = true;
+    if (!r.sent) return; // aucun téléphone abonné : on réessaiera au prochain passage
     await env.KV.put(key, JSON.stringify(plan), { expirationTtl: 2 * DAY });
   }
 }
@@ -262,9 +273,19 @@ async function route(request, env, ctx, url) {
   }
 
   if (pathname === '/pair' && method === 'POST') {
-    if (!env.PAIRING_CODE || String(body.code) !== String(env.PAIRING_CODE)) return json({ error: 'Code d’appairage incorrect.' }, 403);
+    // Protection : appairage fermé après succès ; 5 essais ratés → blocage 1 h.
+    if (await env.KV.get('pair:locked')) return json({ error: 'Appairage fermé : un téléphone est déjà relié. Demande sa réouverture.' }, 403);
+    const fails = Number(await env.KV.get('pair:fails')) || 0;
+    if (fails >= 5) return json({ error: 'Trop d’essais ratés : réessaie dans une heure.' }, 429);
+    const code = String(body.code || '').replace(/\s/g, '');
+    if (!env.PAIRING_CODE || code !== env.PAIRING_CODE.replace(/\s/g, '')) {
+      await env.KV.put('pair:fails', String(fails + 1), { expirationTtl: 3600 });
+      return json({ error: `Code d’appairage incorrect (${4 - fails} essai${4 - fails > 1 ? 's' : ''} restant${4 - fails > 1 ? 's' : ''}).` }, 403);
+    }
     if (!body.token || String(body.token).length < 32) return json({ error: 'Jeton invalide.' }, 400);
     await env.KV.put('app:token', await sha256(body.token));
+    await env.KV.put('pair:locked', '1');
+    await env.KV.delete('pair:fails');
     return json({ ok: true });
   }
 
@@ -277,12 +298,35 @@ async function route(request, env, ctx, url) {
       const now = local(env);
       const insights = (await env.KV.get('insights', 'json')) || [];
       const weekId = `week-${mondayOf(now.date)}`;
+      let nights = [];
+      try { nights = (await wellness(env, addDays(now.date, -56), now.date)).map(pickWellness); } catch (e) { console.warn(e); }
+
+      // Détail de chaque sortie en attente + 4 semaines d'historique (le serveur détient l'accès Strava).
+      const pending = (await env.KV.get('pending', 'json')) || [];
+      const work = [];
+      for (const p of pending.slice(0, 5)) {
+        try {
+          const a = await stravaApi(env, `/activities/${p.id}`);
+          const after = Math.floor(Date.parse(a.start_date) / 1000) - 28 * DAY;
+          const recent = (await stravaApi(env, '/athlete/activities', { after, per_page: 100 })).filter((x) => x.id !== a.id).map(summaryActivity);
+          work.push({ ...p, details: compactActivity(a), recent_4_semaines: recent });
+        } catch (e) { work.push({ ...p, erreur: e.message }); }
+      }
+      const reviewDue = now.wd === 7 && now.mins >= 17 * 60 && !insights.some((i) => i.id === weekId);
+      let review8 = null;
+      if (reviewDue || url.searchParams.get('review') === '1') {
+        try { review8 = await reviewData(env); } catch (e) { review8 = { erreur: e.message }; }
+      }
+
       return json({
+        a_analyser: work,
+        bilan_8_semaines: review8,
+        wellness_56_nuits: nights,
         now: now.date,
         timezone: env.TIMEZONE,
         context: (await env.KV.get('ctx', 'json')) || {},
         pending: (await env.KV.get('pending', 'json')) || [],
-        reviewDue: now.wd === 7 && now.mins >= 17 * 60 && !insights.some((i) => i.id === weekId),
+        reviewDue,
         reviewId: weekId,
         recent: insights.slice(0, 8).map((i) => ({ id: i.id, type: i.type, date: i.date, title: i.title, headline: i.headline })),
       });
