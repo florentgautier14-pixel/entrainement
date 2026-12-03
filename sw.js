@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v4.2.0';
+const VERSION = 'v4.2.1';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [

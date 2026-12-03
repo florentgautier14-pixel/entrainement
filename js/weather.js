@@ -74,7 +74,7 @@ export function weatherIcon(code) {
   if (code === 0) return '☀️';
   if (code <= 2) return '🌤️';
   if (code === 3) return '☁️';
-  if (code === 45 || code === 48) return '🌫️';
+  if (code === 45 || code === 48) return '☁️'; // brouillard : l'emoji 🌫️ s'affiche mal sur Android
   if (code >= 51 && code <= 57) return '🌦️';
   if (code >= 61 && code <= 67) return '🌧️';
   if (code >= 71 && code <= 77) return '🌨️';

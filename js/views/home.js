@@ -218,6 +218,22 @@ function sessionCode(s) {
   return { c: 'EF', cls: 'run' };
 }
 
+/** Jour de la semaine prochaine : ouvre la séance (ou propose le choix / l'ajout). */
+function openDay(k) {
+  const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
+  if (ss.length === 1) return openActions(ss[0]);
+  if (!ss.length) return openAdd(k);
+  const html = `<h3>${fmtShort(k)}</h3>
+    <div class="sub">Choisis la séance</div>
+    ${ss.map((s) => `<button class="opt" data-a="pick" data-id="${s.id}"><span class="oi">${s.kind === 'run' ? '🏃' : '💪'}</span><span>${esc(s.title)}<small class="muted" style="display:block;font-weight:400;font-size:13px">${esc(s.detail)}</small></span></button>`).join('')}
+    <button class="opt" data-a="add"><span class="oi">＋</span>Ajouter une séance</button>`;
+  openSheet(html, (a, el, sh) => {
+    sh.close();
+    if (a === 'pick') openActions(getSession(el.dataset.id));
+    if (a === 'add') openAdd(k);
+  });
+}
+
 function nextWeekCard(today) {
   const mon = addDays(mondayOf(today), 7);
   ensureWeek(mon);
@@ -229,8 +245,10 @@ function nextWeekCard(today) {
       const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
       const codes = ss.map((s) => ({ ...sessionCode(s), opt: s.optional }));
       return `<div class="wn">
+        <button class="wn-tap" data-act="nw-day" data-day="${k}" aria-label="Séances du ${fmtShort(k)}">
         <span class="wn-d">${JOURS[i].slice(0, 1)} <small>${Number(k.slice(8))}</small></span>
         <span class="wn-s">${codes.length ? codes.map((c) => `<i class="sc ${c.cls} ${c.opt ? 'opt' : ''}">${c.c}</i>`).join('') : '<i class="sc rest">—</i>'}</span>
+        </button>
         ${hasWx ? wxCell(k) : ''}
       </div>`;
     }).join('')}</div>
@@ -299,6 +317,7 @@ export function render(el) {
       case 'variant': setVariant(s.id, s.variant === 'solo' ? 'groupe' : 'solo'); haptic(10); return refresh();
       case 'add': return openAdd(today);
       case 'wx': return openWeather(btn.dataset.day);
+      case 'nw-day': return openDay(btn.dataset.day);
       case 'next-week': setWeek(addDays(mondayOf(today), 7)); location.hash = '#/semaine'; return;
       case 'dismiss-strava': setMeta('stravaCardDismissed', true); return refresh();
       case 'pushups': {
