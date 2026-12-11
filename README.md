@@ -81,6 +81,9 @@ Dossier `worker/` : Cloudflare Worker (offre gratuite) déployé sur
 - Bilan de progression par Claude chaque dimanche à 19h (ou bouton « Bilan maintenant »).
 - Notifications Web Push (VAPID + aes128gcm, sans service tiers).
 
-Déployer : `cd worker && npx.cmd wrangler deploy`.
+Déployer : automatique par GitHub (workflow « Déployer le serveur ») à chaque mise en ligne
+sur `main` qui touche `worker/`, ou à la main depuis l'onglet Actions → Run workflow.
+Secrets du dépôt requis : `CLOUDFLARE_API_TOKEN` (modèle « Edit Cloudflare Workers ») et
+`CLOUDFLARE_ACCOUNT_ID`. Depuis un PC : `cd worker && npx.cmd wrangler deploy`.
 Secrets : `npx.cmd wrangler secret put ANTHROPIC_API_KEY` (idem `STRAVA_CLIENT_ID`,
 `STRAVA_CLIENT_SECRET`, `INTERVALS_API_KEY`, `PAIRING_CODE`). Aucun secret dans le dépôt.
