@@ -27,11 +27,12 @@ function serverSection() {
   }
   const st = getStrava();
   const bed = getMeta('notifyBedtime', true);
+  const renfo = getMeta('notifyRenfo', true);
   return `<div class="card">
     <div class="fl-l">✅ Serveur relié<small>${esc(s.url)}</small></div>
     <div class="srv-status" id="srvStatus">Vérification du serveur…</div>
     ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
-    <div class="field"><div class="fl-l">Notifications<small>${s.push ? 'Activées sur ce téléphone' : 'Coucher − 30 min, analyse de chaque sortie, bilan du dimanche'}</small></div>
+    <div class="field"><div class="fl-l">Notifications<small>${s.push ? 'Activées sur ce téléphone' : 'Coucher − 30 min, renfo du matin, analyse de chaque sortie, bilan du dimanche'}</small></div>
       ${s.push ? '<button class="btn small" data-act="srv-test">Tester</button>' : '<button class="btn small flame" data-act="srv-push">Activer</button>'}</div>
     <div class="field"><div class="fl-l">Strava via le serveur<small>${st.viaServer ? 'Oui : analyses automatiques actives' : 'Nécessaire pour analyser chaque sortie'}</small></div>
       ${st.viaServer ? '<span class="tag ok">✓</span>' : '<button class="btn small flame" data-act="srv-strava">Relier</button>'}</div>
@@ -39,6 +40,14 @@ function serverSection() {
       <div class="seg renfo" style="margin:0;min-width:130px">
         <button data-act="srv-bed" data-v="1" class="${bed ? 'on' : ''}">Oui</button>
         <button data-act="srv-bed" data-v="0" class="${!bed ? 'on' : ''}">Non</button>
+      </div></div>
+    <div class="field"><div class="fl-l">Rappel du renfo<small>Les matins de séance, ouvre le renfo du jour</small></div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="time" id="renfoTime" value="${getMeta('renfoTime', '06:45')}" ${renfo ? '' : 'disabled'}>
+        <div class="seg renfo" style="margin:0;min-width:110px">
+          <button data-act="srv-renfo" data-v="1" class="${renfo ? 'on' : ''}">Oui</button>
+          <button data-act="srv-renfo" data-v="0" class="${!renfo ? 'on' : ''}">Non</button>
+        </div>
       </div></div>
     <div style="padding-top:12px;border-top:1px solid var(--border)">
       <div class="fl-l">Ton profil pour le coach<small>Âge, niveau, records de référence, objectifs, contraintes… Stocké sur ton serveur, jamais dans le code public.</small></div>
@@ -202,7 +211,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.2</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.3</p>
   `;
 
   // ----- Météo : ville ou position -----
@@ -234,6 +243,13 @@ export function render(el) {
     } catch (err) {
       toast(err.message);
     }
+  });
+
+  el.addEventListener('change', (e) => {
+    if (e.target.id !== 'renfoTime' || !e.target.value) return;
+    setMeta('renfoTime', e.target.value);
+    syncCoach({ force: true });
+    toast(`Rappel du renfo à ${e.target.value} ✓`);
   });
 
   el.querySelector('#wakeTime').addEventListener('change', (e) => {
@@ -380,6 +396,11 @@ export function render(el) {
       if (act === 'srv-strava') {
         if (!getStrava().clientId) return toast('Renseigne d’abord le Client ID Strava (section Strava).');
         return startAuth();
+      }
+      if (act === 'srv-renfo') {
+        setMeta('notifyRenfo', b.dataset.v === '1');
+        syncCoach({ force: true });
+        return refresh();
       }
       if (act === 'srv-bed') {
         setMeta('notifyBedtime', b.dataset.v === '1');

@@ -1,6 +1,7 @@
 // Serveur Cloudflare de l'appli « Mon entraînement ».
 //  - Strava : jetons détenus ici, webhook « nouvelle activité » → analyse par Claude + notification.
 //  - Coucher : les soirs de semaine, notification 30 min avant l'heure conseillée.
+//  - Renfo : chaque matin de séance, notification à l'heure choisie (6h45 par défaut).
 //  - Coach : bilan de progression chaque dimanche soir (ou à la demande).
 //  - Notifications Web Push vers le téléphone.
 import { sendPush } from './push.js';
@@ -199,8 +200,35 @@ async function bedtimeTick(env, now) {
       tag: key,
     });
     if (!r.sent) return; // aucun téléphone abonné : on réessaiera au prochain passage
+    plan.sent = true;
     await env.KV.put(key, JSON.stringify(plan), { expirationTtl: 2 * DAY });
   }
+}
+
+/** Matin : notification à l'heure du renfo (6h45 par défaut) avec lien vers la séance du jour. */
+async function renfoTick(env, now) {
+  const ctx = (await env.KV.get('ctx', 'json')) || {};
+  if (ctx.notifyRenfo === false) return;
+  const [h, m] = (ctx.renfoTime || '06:45').split(':').map(Number);
+  const at = h * 60 + m;
+  if (now.mins < at || now.mins >= at + 30) return;
+  const key = `renfo:${now.date}`;
+  if (await env.KV.get(key)) return; // déjà envoyée aujourd'hui
+  // Séance prévue ce jour-là (envoyée par l'appli), sinon la semaine type.
+  const s = (ctx.sessions || []).find((x) => x.date === now.date && x.type === 'renfo' && x.statut !== 'cancelled');
+  if (s && s.statut === 'done') return;
+  const jour = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][now.wd - 1];
+  const letter = s ? (s.renfo || (s.titre || '').match(/Renfo ([A-E])/)?.[1]) : ctx.program?.[jour]?.renfo?.[0];
+  if (!letter) return; // pas de renfo prévu (week-end)
+  const title = s?.titre || `Renfo ${ctx.program?.[jour]?.renfo?.replace(/\s*\(optionnel\)$/, '') || letter}`;
+  const r = await sendPush(env, {
+    title: '💪 Renfo du jour',
+    body: `${title}. Touche pour démarrer la séance guidée.`,
+    url: `${env.APP_URL}#/renfo/${letter}`,
+    tag: key,
+  });
+  if (!r.sent) return;
+  await env.KV.put(key, '1', { expirationTtl: 2 * DAY });
 }
 
 async function queueTick(env) {
@@ -244,7 +272,7 @@ async function reviewTick(env, now) {
 
 async function tick(env) {
   const now = local(env);
-  for (const [name, fn] of [['coucher', bedtimeTick], ['file', queueTick], ['contrôle', pollTick], ['bilan', reviewTick]]) {
+  for (const [name, fn] of [['coucher', bedtimeTick], ['renfo', renfoTick], ['file', queueTick], ['contrôle', pollTick], ['bilan', reviewTick]]) {
     try { await fn(env, now); } catch (e) { console.warn(name, e.message); }
   }
 }

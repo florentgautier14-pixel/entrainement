@@ -34,6 +34,14 @@
 - [x] Records : Strava traduit les noms des distances (« 5 km », « Semi-marathon ») → reconnaissance par distance en mètres + noms FR/EN.
 - [x] Journal : temps de course, D+, allure moyenne du mois, 6 derniers mois en barres, liste des sorties du mois.
 
+## Fait en v4.3 (issues #1 à #6)
+
+- [x] Renfo : tout l'écran en couleur (orange = ACTION, bleu = REPOS) + gros libellé, lisible de loin (#3).
+- [x] Météo des cartes semaine = créneau 12h-14h, Météo-France pour J à J+3, jours au-delà de J+5 grisés avec « ~ » (#6).
+- [x] Semaine en cours : codes de séance jour par jour (✓ faites, barrées si manquées), jours touchables (#5).
+- [x] Carte Forme en deux blocs : « Cette nuit » (sommeil, durée, VFC) et « Hier » (FC repos, pas, étages ; VO2max dans l'en-tête) (#4).
+- [x] Serveur : notification du coucher envoyée une seule fois (#2) ; notification du renfo du matin à 6h45, réglable (#1).
+
 ## À décider
 
 - Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :

@@ -24,7 +24,7 @@ export function buildContext() {
   const sessions = [...state.sessions.values()]
     .filter((s) => s.date >= from && s.date <= addDays(today, 7))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => ({ date: s.date, type: s.kind, titre: s.title, statut: s.status, km: s.kind === 'run' ? s.km : undefined, facultatif: !!s.optional }));
+    .map((s) => ({ date: s.date, type: s.kind, titre: s.title, statut: s.status, renfo: s.renfo || undefined, km: s.kind === 'run' ? s.km : undefined, facultatif: !!s.optional }));
 
   const weeks = {};
   for (const s of sessions) {
@@ -53,6 +53,8 @@ export function buildContext() {
     athleteNote: getMeta('athleteNote', ''),
     wakeTime: getWakeTime(),
     notifyBedtime: getMeta('notifyBedtime', true),
+    renfoTime: getMeta('renfoTime', '06:45'),
+    notifyRenfo: getMeta('notifyRenfo', true),
     kmTarget: KM_TARGET,
     program,
     sessions,

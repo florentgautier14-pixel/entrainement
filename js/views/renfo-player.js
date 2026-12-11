@@ -43,6 +43,16 @@ function unlockScreen() {
   wakeLock = null;
 }
 
+// ---------- Phase visible de loin : tout l'écran change de couleur ----------
+const PHASES = { prep: 'PRÊT ?', work: 'ACTION', rest: 'REPOS' };
+function setPhase(p, paused = false) {
+  const b = document.body;
+  Object.keys(PHASES).forEach((k) => b.classList.toggle(`ph-${k}`, k === p));
+  b.classList.toggle('ph-pause', !!p && paused);
+  const banner = document.getElementById('phase');
+  if (banner) banner.textContent = p ? (paused ? 'PAUSE' : PHASES[p]) : '';
+}
+
 export function render(el, letter) {
   letter = (letter || '').toUpperCase();
   const def = RENFO[letter];
@@ -109,6 +119,7 @@ export function render(el, letter) {
   function showStage() {
     shell(`
       <div class="pl-stage" id="stage">
+        <div class="pl-phase" id="phase" aria-live="polite"></div>
         <div class="pl-fig" id="fig"></div>
         <div class="pl-name" id="name"></div>
         <div class="pl-sub" id="sub"></div>
@@ -132,6 +143,7 @@ export function render(el, letter) {
   function showCountIn(n) {
     const stage = el.querySelector('#stage');
     if (!stage) return;
+    setPhase('prep');
     el.querySelector('#name').textContent = 'Prépare-toi';
     el.querySelector('#sub').textContent = `${steps[0].name} · ${steps[0].sub}`;
     el.querySelector('#target').textContent = steps[0].target;
@@ -147,6 +159,7 @@ export function render(el, letter) {
     if (!stage) return;
     const rest = s.kind === 'rest';
     stage.classList.toggle('rest', rest);
+    setPhase(rest ? 'rest' : 'work', mode === 'pause');
     el.querySelector('#name').textContent = rest ? s.name : s.name;
     el.querySelector('#sub').textContent = rest ? (s.nextWork ? `Ensuite : ${s.nextWork.name}` : '') : s.sub;
     el.querySelector('#target').textContent = rest ? (s.nextWork ? `${s.nextWork.sub} · ${s.nextWork.target}` : '') : s.target;
@@ -236,11 +249,13 @@ export function render(el, letter) {
       mode = 'pause';
       pausedLeft = stepEnd - Date.now();
       btn.textContent = '▶ Reprendre';
+      setPhase(steps[i].kind === 'rest' ? 'rest' : 'work', true);
       unlockScreen();
     } else if (mode === 'pause') {
       mode = 'run';
       stepEnd = Date.now() + pausedLeft;
       btn.textContent = '⏸ Pause';
+      setPhase(steps[i].kind === 'rest' ? 'rest' : 'work');
       lockScreen();
     }
   }
@@ -248,6 +263,7 @@ export function render(el, letter) {
   function finish(early = false) {
     mode = 'done';
     clearInterval(timer);
+    setPhase(null);
     unlockScreen();
     const real = Math.round((Date.now() - (startedAt || Date.now())) / 1000);
     const works = steps.filter((s) => s.kind === 'work').length;
@@ -325,6 +341,7 @@ export function render(el, letter) {
 
   return () => {
     clearInterval(timer);
+    setPhase(null);
     unlockScreen();
     if (fig) fig.stop();
     previews.forEach((p) => p.stop());
