@@ -123,14 +123,17 @@ function routineCard(today) {
 
 // ---------- Météo ----------
 
+/** Météo du midi (12h-14h) sur les cartes semaine ; grisée au-delà de J+5, peu fiable. */
 function wxCell(k) {
   const w = getWeather().days[k];
   if (!w) return '<span class="wx empty"></span>';
-  const windy = w.wind >= 30 || w.gust >= 50;
-  return `<button class="wx" data-act="wx" data-day="${k}" aria-label="Météo du ${fmtShort(k)}">
-    <span class="wx-i">${weatherIcon(w.code)}</span>
-    <span class="wx-t">${Math.round(w.tmax)}°</span>
-    <span class="wx-w ${windy ? 'hi' : ''}"><i>💨</i>${Math.round(w.wind)}</span>
+  const m = w.mid || { code: w.code, temp: w.tmax, wind: w.wind, gust: w.gust };
+  const far = k > addDays(todayKey(), 5);
+  const windy = m.wind >= 30 || m.gust >= 50;
+  return `<button class="wx ${far ? 'far' : ''}" data-act="wx" data-day="${k}" aria-label="Météo du ${fmtShort(k)} à midi">
+    <span class="wx-i">${weatherIcon(m.code)}</span>
+    <span class="wx-t">${far ? '~' : ''}${Math.round(m.temp)}°</span>
+    <span class="wx-w ${windy ? 'hi' : ''}"><i>💨</i>${Math.round(m.wind)}</span>
   </button>`;
 }
 
@@ -143,14 +146,17 @@ function openWeather(day) {
   const keys = Array.from({ length: 16 }, (_, i) => addDays(from, i)).filter((k) => days[k]);
   const loc = getWeatherLoc();
   const html = `<h3>Météo${loc ? ` · ${esc(loc.name)}` : ''}</h3>
-    <div class="sub">Prévisions Open-Meteo, mises à jour toutes les 3 h</div>
+    <div class="sub">Open-Meteo, mise à jour toutes les 3 h. Météo-France jusqu'à J+3. Au-delà de J+5 (~), simple tendance.</div>
     ${keys.map((k) => {
       const w = days[k];
-      return `<div class="wxd ${k === day ? 'on' : ''}">
+      const m = w.mid;
+      const far = k > addDays(today, 5);
+      return `<div class="wxd ${k === day ? 'on' : ''} ${far ? 'far' : ''}">
         <span class="wxd-d">${fmtShort(k)}</span>
         <span class="wxd-i">${weatherIcon(w.code)}</span>
         <span class="wxd-m"><b>${Math.round(w.tmin)}° / ${Math.round(w.tmax)}°</b><small>${weatherLabel(w.code)}${w.rainProb != null ? ` · pluie ${w.rainProb} %` : ''}${w.rain ? ` (${String(Math.round(w.rain * 10) / 10).replace('.', ',')} mm)` : ''}</small></span>
         <span class="wxd-w ${w.wind >= 30 || w.gust >= 50 ? 'hi' : ''}">${Math.round(w.wind)} km/h<small>${windDir(w.dir)} · raf. ${Math.round(w.gust)}</small></span>
+        ${m ? `<span class="wxd-mid">À midi : ${weatherIcon(m.code)} ${weatherLabel(m.code).toLowerCase()}, ${Math.round(m.temp)}°${m.rainProb != null ? `, pluie ${m.rainProb} %` : ''}, vent ${Math.round(m.wind)} km/h (raf. ${Math.round(m.gust)})${m.src === 'mf' ? ' · Météo-France' : ''}</span>` : ''}
       </div>`;
     }).join('')}`;
   openSheet(html, () => {});
@@ -167,7 +173,6 @@ function weekCard(today) {
     return {
       k,
       km: ss.filter((s) => s.kind === 'run' && s.status === 'done').reduce((t, s) => t + (Number(s.km) || 0), 0),
-      planned: ss.some((s) => s.kind === 'run' && s.status === 'planned' && !s.optional),
       renfo: ss.some((s) => s.kind === 'renfo' && s.status === 'done'),
       routine: dayValidated(k),
     };
@@ -192,13 +197,21 @@ function weekCard(today) {
           <span class="wb-km">${d.km ? fmtKm(d.km) : ''}</span>
           <div class="wb-track">
             ${d.km ? `<i class="wb-fill" style="height:${Math.max(8, (d.km / max) * 100).toFixed(0)}%"></i>` : ''}
-            ${!d.km && d.planned ? '<i class="wb-plan"></i>' : ''}
           </div>
           <span class="wb-d">${JOURS[i].slice(0, 1)}</span>
           <span class="wb-dots"><i class="${d.renfo ? 'renfo' : ''}"></i><i class="${d.routine ? 'flame' : ''}"></i></span>
         </div>`).join('')}
       </div>
     </a>
+    <div class="wk-codes">${keys.map((k) => {
+      const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
+      const codes = ss.map((s) => {
+        const c = sessionCode(s);
+        const state = s.status === 'done' ? 'done' : k < today ? 'missed' : s.optional ? 'opt' : '';
+        return `<i class="sc ${c.cls} ${state}">${s.status === 'done' ? '✓' : ''}${c.c}</i>`;
+      });
+      return `<button class="wn-tap wn-s" data-act="nw-day" data-day="${k}" aria-label="Séances du ${fmtShort(k)}">${codes.length ? codes.join('') : '<i class="sc rest">—</i>'}</button>`;
+    }).join('')}</div>
     ${hasWx ? `<div class="wx-row">${keys.map(wxCell).join('')}</div>` : wxSetup()}
   </div>`;
 }
@@ -218,7 +231,7 @@ function sessionCode(s) {
   return { c: 'EF', cls: 'run' };
 }
 
-/** Jour de la semaine prochaine : ouvre la séance (ou propose le choix / l'ajout). */
+/** Jour d'une carte semaine : ouvre la séance (ou propose le choix / l'ajout). */
 function openDay(k) {
   const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
   if (ss.length === 1) return openActions(ss[0]);

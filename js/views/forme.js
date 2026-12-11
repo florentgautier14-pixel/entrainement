@@ -126,39 +126,39 @@ function tile(key, value, sub, cls = '') {
   return `<div class="ft"><span class="ft-l">${m.icon} ${m.short}</span><b>${value}</b><small class="${cls}">${sub || '&nbsp;'}</small></div>`;
 }
 
-function dayCounter(key, today) {
-  const t = latest(key, today, 0);
-  if (t) return { v: METRICS[key].fmt(t.v), sub: 'aujourd’hui' };
-  const y = latest(key, addDays(today, -1), 0);
-  return y ? { v: METRICS[key].fmt(y.v), sub: 'hier' } : { v: '—', sub: '' };
-}
-
 export function summaryCard(today) {
   if (!isHealthConnected()) {
     return `<a class="card forme-card forme-connect" href="#/reglages">⌚ Connecte Intervals.icu (Garmin) : sommeil, VFC, FC repos, pas, étages, VO2max →</a>`;
   }
 
-  const sleep = latest('sleepScore', today, 1);
-  const dur = latest('sleepSecs', today, 1);
-  const hrv = latest('hrv', today, 1);
+  // 🌙 Cette nuit : rattachée au jour du réveil (aujourd'hui). Pas de repli sur la nuit d'avant.
+  const sleep = latest('sleepScore', today, 0);
+  const dur = latest('sleepSecs', today, 0);
+  const hrv = latest('hrv', today, 0);
   const st = hrvStatus(today);
-  const rhr = latest('restingHR', today, 2);
-  const rhrAvg = periodStats('restingHR', today, 28).avg;
+  const wait = 'en attente de synchro';
+  // 📅 Hier : journée complète.
+  const yest = addDays(today, -1);
+  const rhr = latest('restingHR', yest, 0);
+  const rhrAvg = periodStats('restingHR', yest, 28).avg;
   const rhrDelta = rhr && rhrAvg ? rhr.v - rhrAvg : null;
+  const steps = latest('steps', yest, 0);
+  const floors = latest('floorsClimbed', yest, 0);
   const vo2 = latest('vo2max', today, 90);
   const vo2Prev = latest('vo2max', addDays(today, -90), 30);
   const vo2Delta = vo2 && vo2Prev ? vo2.v - vo2Prev.v : null;
-  const steps = dayCounter('steps', today);
-  const floors = dayCounter('floorsClimbed', today);
+  const vo2Txt = vo2 ? `VO2max ${METRICS.vo2max.fmt(vo2.v)}${vo2Delta ? ` <span class="${trendClass('vo2max', vo2Delta)}">${fmtDelta('vo2max', vo2Delta)}</span>` : ''}` : '';
 
   const b = bedtimeFor(today);
   const bed = b ? `<a class="bed-line" href="#/forme"><span class="bl-ico">🌙</span><span class="bl-txt">Ce soir, coucher à <b>${b.bed}</b><small>lever ${b.wake} · ${b.sleep} de sommeil pour viser ≥ 90</small></span></a>` : '';
   return `<div class="card forme-card">${bed}<a class="forme-grid" href="#/forme">
-    ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : (dur ? fmtHours(dur.v) : '—'), sleep && dur ? fmtHours(dur.v) : '')}
-    ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', st.label, `st-${st.cls}`)}
+    <div class="fg-h"><span>🌙 Cette nuit</span></div>
+    ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : '—', sleep ? '' : wait)}
+    ${tile('sleepSecs', dur ? fmtHours(dur.v) : '—', dur ? '' : (sleep ? wait : ''))}
+    ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', hrv ? st.label : '', `st-${st.cls}`)}
+    <div class="fg-h"><span>📅 Hier</span><span>${vo2Txt}</span></div>
     ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
-    ${tile('steps', steps.v, steps.sub)}
-    ${tile('floorsClimbed', floors.v, floors.sub)}
-    ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? `${fmtDelta('vo2max', vo2Delta)} / 3 mois` : '', trendClass('vo2max', vo2Delta))}
+    ${tile('steps', steps ? METRICS.steps.fmt(steps.v) : '—', '')}
+    ${tile('floorsClimbed', floors ? METRICS.floorsClimbed.fmt(floors.v) : '—', '')}
   </a></div>`;
 }
