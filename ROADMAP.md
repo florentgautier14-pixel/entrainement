@@ -73,6 +73,7 @@
 - [x] Questions au coach Claude depuis l'écran Coach (réponse avec tout ton contexte).
 - [x] Trophées dans le Journal (série de routine, km de l'année, renfos, séances de qualité, records) + message à chaque nouveau palier.
 - [x] « Partager ma semaine » (écran Semaine) : image prête pour WhatsApp.
+- [x] Test automatique (GitHub Actions « Tester l'appli ») : chaque écran est ouvert dans Chromium avant toute mise en ligne.
 
 ## Prochaines étapes (audit)
 

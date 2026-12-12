@@ -1,0 +1,17 @@
+# Test automatique de l'appli : ouvre chaque écran dans Chromium avant toute mise en ligne.
+name: Tester l'appli
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  ecrans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/smoke.mjs
