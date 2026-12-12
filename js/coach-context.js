@@ -7,6 +7,7 @@ import { RENFO } from './data/renfo.js';
 import { phaseInfo } from './data/daily.js';
 import { currentStreak, bestStreak, isValidated } from './streak.js';
 import { records } from './strava/stats.js';
+import { pacesForCoach } from './paces.js';
 import { getWakeTime } from './health/sleep.js';
 import { isPaired, getServer, saveServer, sendContext, fetchInsights } from './server.js';
 
@@ -68,6 +69,7 @@ export function buildContext() {
       tractions_par_semaine: Object.entries(pull).map(([k, v]) => ({ semaine_du: k, max: Math.max(...v), jours: v.length })),
     },
     records: recs,
+    allures: pacesForCoach(),
   };
 }
 

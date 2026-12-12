@@ -5,8 +5,9 @@
 const DB_NAME = 'entrainement';
 const DB_VERSION = 3;
 const STORES = ['sessions', 'daily', 'meta', 'logs', 'activities', 'wellness'];
-// Réglages contenant des secrets : jamais exportés, conservés lors d'un import.
-const SECRET_META = ['strava', 'intervals'];
+// Réglages contenant des secrets (ou propres à ce téléphone) : jamais exportés,
+// conservés lors d'un import. 'server' contient le jeton d'appairage.
+const SECRET_META = ['strava', 'intervals', 'server', 'backup'];
 
 let db = null;
 

@@ -68,6 +68,10 @@ export const sendContext = (ctx) => call('/context', { method: 'POST', body: ctx
 export const requestReview = () => call('/coach/review', { method: 'POST' });
 export const requestAnalyze = (id) => call('/coach/analyze', { method: 'POST', body: id ? { id } : {} });
 
+export const backupPut = (data) => call('/backup', { method: 'POST', body: data });
+export const backupList = () => call('/backup/list');
+export const backupGet = (day) => call(`/backup${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+
 export async function fetchInsights() {
   const list = await call('/insights');
   setMeta('insights', list);

@@ -16,6 +16,7 @@ import { refreshWeather, weatherOutdated } from './weather.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
+import { backupIfStale } from './backup.js';
 
 const ROUTES = {
   '': home,
@@ -35,6 +36,7 @@ async function autoSync(force = false) {
   // Données de forme (Intervals.icu) : en parallèle, sans message sauf erreur de clé.
   // Contexte du coach (programme, routine, séances) + analyses de Claude.
   syncCoach().then((list) => { if (list) autoRefresh(); });
+  backupIfStale();
   refreshWeather(!!weatherOutdated()).then((d) => { if (d) autoRefresh(); });
   const h = syncHealthIfStale();
   if (h) h.then((r) => { if (r.error && /refusée/.test(r.error)) toast(r.error); autoRefresh(); });
@@ -122,9 +124,21 @@ function registerSW() {
     return;
   }
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    // Cherche une mise à jour à chaque retour sur l'appli (pas seulement au lancement).
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch((e) => console.warn('SW', e));
+  let pendingReload = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) toast('Nouvelle version installée', { action: 'Recharger', onAction: () => location.reload(), ms: 10000 });
+    if (!hadController) return;
+    // Appli en arrière-plan : on recharge au prochain retour, sans rien demander.
+    if (document.visibilityState === 'hidden') { pendingReload = true; return; }
+    toast('Nouvelle version installée', { action: 'Recharger', onAction: () => location.reload(), ms: 10000 });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (pendingReload && document.visibilityState === 'visible' && current !== player) location.reload();
   });
 }
 

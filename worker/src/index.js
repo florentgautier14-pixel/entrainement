@@ -400,6 +400,33 @@ async function route(request, env, ctx, url) {
   // Protégées (appli appairée)
   if (!(await isAuthorized(request, env))) return json({ error: 'Non autorisé : appaire l’appli dans les réglages.' }, 401);
 
+  // Sauvegarde automatique des données du téléphone : la dernière + une par jour (30 jours).
+  if (pathname === '/backup' && method === 'POST') {
+    if (!body || body.app !== 'entrainement') return json({ error: 'Sauvegarde non reconnue.' }, 400);
+    const text = JSON.stringify(body);
+    if (text.length > 20 * 1024 * 1024) return json({ error: 'Sauvegarde trop grosse.' }, 413);
+    const day = local(env).date;
+    const meta = { at: Date.now(), size: text.length, sessions: (body.sessions || []).length };
+    // Garde-fou : un téléphone neuf (presque vide) n'écrase pas une sauvegarde bien remplie.
+    const prev = (await env.KV.getWithMetadata('backup:latest')).metadata;
+    if (prev && prev.sessions >= 20 && meta.sessions < prev.sessions / 2 && url.searchParams.get('force') !== '1') {
+      return json({ error: `Le serveur a une sauvegarde plus complète (${prev.sessions} séances contre ${meta.sessions}) : restaure-la d'abord.` }, 409);
+    }
+    await env.KV.put('backup:latest', text, { metadata: meta });
+    await env.KV.put(`backup:day:${day}`, text, { metadata: meta, expirationTtl: 30 * DAY });
+    return json({ ok: true, ...meta });
+  }
+  if (pathname === '/backup/list' && method === 'GET') {
+    const { keys } = await env.KV.list({ prefix: 'backup:day:' });
+    return json(keys.map((k) => ({ day: k.name.slice(11), ...(k.metadata || {}) })).sort((a, b) => b.day.localeCompare(a.day)));
+  }
+  if (pathname === '/backup' && method === 'GET') {
+    const day = url.searchParams.get('day');
+    const text = await env.KV.get(day ? `backup:day:${day}` : 'backup:latest');
+    if (!text) return json({ error: 'Aucune sauvegarde sur le serveur.' }, 404);
+    return new Response(text, { headers: { 'Content-Type': 'application/json' } });
+  }
+
   if (pathname === '/status' && method === 'GET') {
     const subs = (await env.KV.get('push:subs', 'json')) || [];
     return json({

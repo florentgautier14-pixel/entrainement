@@ -45,6 +45,7 @@ Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
 Séance prévue ce jour-là dans l'appli : ${fmt((ctx.sessions || []).filter((s) => s.date === activity.date.slice(0, 10)))}
 Records actuels : ${fmt(ctx.records || {})}
+Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 
 SOMMEIL / RÉCUPÉRATION (7 dernières nuits, Garmin) : ${fmt(wellness)}
 
@@ -66,6 +67,7 @@ Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
 Objectif indicatif : ${fmt(ctx.kmTarget || {})} km de course par semaine
 Records : ${fmt(ctx.records || {})}
+Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 Routine quotidienne pompes + tractions : ${fmt(ctx.routine || {})}
 Séances de l'appli (8 semaines, prévu / fait / annulé, renfo compris) : ${fmt(ctx.sessionsByWeek || [])}
 

@@ -42,6 +42,21 @@
 - [x] Carte Forme en deux blocs : « Cette nuit » (sommeil, durée, VFC) et « Hier » (FC repos, pas, étages ; VO2max dans l'en-tête) (#4).
 - [x] Serveur : notification du coucher envoyée une seule fois (#2) ; notification du renfo du matin à 6h45, réglable (#1).
 
+## Fait en v4.5 (audit du 12/12/2026, étape 1)
+
+- [x] Sauvegarde automatique sur le serveur (2 fois par jour au plus, 30 jours d'historique), restauration depuis les réglages. Garde-fou : un téléphone presque vide n'écrase pas une sauvegarde complète.
+- [x] Perfs : « Tes allures » (footing → vitesse) et temps équivalents, calculés depuis la meilleure course des 12 derniers mois (VDOT). Envoyées aussi au coach Claude.
+- [x] Renfo guidé : annonces vocales (exercice, série, répétitions, repos, « dix secondes »), réglables.
+- [x] Raccourcis de l'icône (appui long) : Renfo du jour, Journal, Coach, Perfs.
+- [x] Mises à jour : rechargement automatique au retour sur l'appli si une nouvelle version s'est installée en arrière-plan.
+- [x] Les exports ne contiennent plus le jeton du serveur.
+
+## Prochaines étapes (audit)
+
+- v5.0 : objectif de course + phases (foncier, spécifique, affûtage, récup) + séances de qualité, semaine type modifiable dans les réglages.
+- v5.1 : feu tricolore du jour, charge d'entraînement, ressenti après séance, HIIT Strava = renfo coché tout seul.
+- Ensuite : progression du renfo, discussion avec le coach, séance sur la montre, trophées, partage.
+
 ## À décider
 
 - Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :
