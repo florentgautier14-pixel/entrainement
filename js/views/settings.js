@@ -211,7 +211,7 @@ export function render(el) {
       </div>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.4</p>
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.4.1</p>
   `;
 
   // ----- Météo : ville ou position -----

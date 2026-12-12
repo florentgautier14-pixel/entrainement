@@ -121,9 +121,9 @@ export function render(el) {
 
 // ---------- Synthèse pour l'accueil (compacte, données uniquement) ----------
 
-function tile(key, value, sub, cls = '') {
+function tile(key, value, sub, cls = '', wide = '') {
   const m = METRICS[key];
-  return `<div class="ft"><span class="ft-l">${m.icon} ${m.short}</span><b>${value}</b><small class="${cls}">${sub || '&nbsp;'}</small></div>`;
+  return `<div class="ft ${wide}"><span class="ft-l">${m.icon} ${m.short}</span><b>${value}</b><small class="${cls}">${sub || '&nbsp;'}</small></div>`;
 }
 
 export function summaryCard(today) {
@@ -147,7 +147,6 @@ export function summaryCard(today) {
   const vo2 = latest('vo2max', today, 90);
   const vo2Prev = latest('vo2max', addDays(today, -90), 30);
   const vo2Delta = vo2 && vo2Prev ? vo2.v - vo2Prev.v : null;
-  const vo2Txt = vo2 ? `VO2max ${METRICS.vo2max.fmt(vo2.v)}${vo2Delta ? ` <span class="${trendClass('vo2max', vo2Delta)}">${fmtDelta('vo2max', vo2Delta)}</span>` : ''}` : '';
 
   const b = bedtimeFor(today);
   const bed = b ? `<a class="bed-line" href="#/forme"><span class="bl-ico">🌙</span><span class="bl-txt">Ce soir, coucher à <b>${b.bed}</b><small>lever ${b.wake} · ${b.sleep} de sommeil pour viser ≥ 90</small></span></a>` : '';
@@ -156,9 +155,10 @@ export function summaryCard(today) {
     ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : '—', sleep ? '' : wait)}
     ${tile('sleepSecs', dur ? fmtHours(dur.v) : '—', dur ? '' : (sleep ? wait : ''))}
     ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', hrv ? st.label : '', `st-${st.cls}`)}
-    <div class="fg-h"><span>📅 Hier</span><span>${vo2Txt}</span></div>
-    ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta))}
-    ${tile('steps', steps ? METRICS.steps.fmt(steps.v) : '—', '')}
-    ${tile('floorsClimbed', floors ? METRICS.floorsClimbed.fmt(floors.v) : '—', '')}
+    <div class="fg-h"><span>📅 Hier</span></div>
+    ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta), 'q')}
+    ${tile('steps', steps ? METRICS.steps.fmt(steps.v) : '—', '', '', 'q')}
+    ${tile('floorsClimbed', floors ? METRICS.floorsClimbed.fmt(floors.v) : '—', '', '', 'q')}
+    ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? fmtDelta('vo2max', vo2Delta) : '', trendClass('vo2max', vo2Delta), 'q')}
   </a></div>`;
 }
