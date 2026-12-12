@@ -43,6 +43,7 @@ export async function analyseActivity(env, { activity, recent, wellness, ctx }) 
   const prompt = `CONTEXTE ATHLÈTE
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
+Plan (objectif, phases, séances de qualité) : ${fmt(ctx.plan || {})}
 Séance prévue ce jour-là dans l'appli : ${fmt((ctx.sessions || []).filter((s) => s.date === activity.date.slice(0, 10)))}
 Records actuels : ${fmt(ctx.records || {})}
 Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
@@ -65,7 +66,8 @@ export async function weeklyReview(env, { weeks, activities, wellnessWeeks, ctx 
   const prompt = `CONTEXTE ATHLÈTE
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
-Objectif indicatif : ${fmt(ctx.kmTarget || {})} km de course par semaine
+Plan (objectif de course, phase de chaque semaine, km visés, séance de qualité) : ${fmt(ctx.plan || {})}
+Objectif de volume cette semaine : ${fmt(ctx.kmTarget || {})} km de course
 Records : ${fmt(ctx.records || {})}
 Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 Routine quotidienne pompes + tractions : ${fmt(ctx.routine || {})}
@@ -85,7 +87,7 @@ Fais le bilan de ses 8 dernières semaines, avec un regard de coach.
 ## 🔧 Ce qu'il faut changer
 (2 à 4 puces concrètes)
 ## 📅 Programme des 2 prochaines semaines
-(adaptation concrète de la semaine type si utile : jours, types de séances, volumes ; sinon dis que le programme convient)
+(adaptation concrète du plan si utile : jours, séances de qualité, volumes, en t'appuyant sur ses allures et la phase en cours ; sinon dis que le plan convient)
 300 mots maximum au total.`;
   return split(await ask(env, prompt, { maxTokens: 12000, effort: 'high' }));
 }

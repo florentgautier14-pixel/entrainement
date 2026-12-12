@@ -12,6 +12,9 @@ import { SERVER_DEFAULT, getServer, saveServer, isPaired, pair, unpair, enablePu
 import { syncCoach } from '../coach-context.js';
 import { lastBackup, backupNow, listBackups, restoreBackup } from '../backup.js';
 import { APP_VERSION } from '../version.js';
+import { getWeekType, setWeekDay, RUN_TYPES, getQualityDay, getBaseKm, resetFutureWeeks, getGoal } from '../plan.js';
+import { openPlan } from '../ui/plan-sheet.js';
+import { LETTERS, RENFO } from '../data/renfo.js';
 import { getWeatherLoc, searchCity, setWeatherLoc, useGps } from '../weather.js';
 
 let editing = false;
@@ -60,6 +63,30 @@ function serverSection() {
   </div>`;
 }
 
+const JOURS_L = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+function planSection() {
+  const week = getWeekType();
+  const q = getQualityDay();
+  const base = getBaseKm();
+  const g = getGoal();
+  const sel = (wd, cur) => `<select data-wd="${wd}" data-k="run">${Object.entries(RUN_TYPES)
+    .filter(([k]) => k !== 'sl' || wd === 7 || cur === 'sl')
+    .map(([k, r]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${r.label}</option>`).join('')}</select>`;
+  const ren = (wd, cur) => `<select data-wd="${wd}" data-k="renfo"><option value="">—</option>${LETTERS.map((l) => `<option value="${l}" ${l === cur ? 'selected' : ''}>${l} · ${RENFO[l].title}</option>`).join('')}</select>`;
+  return `<div class="card">
+    <div class="field"><div class="fl-l">Objectif de course<small>${g ? `${esc(g.name || g.dist)} le ${g.date.split('-').reverse().join('/')}` : 'Aucun : semaines d’entretien'}</small></div>
+      <button class="btn small flame" data-act="plan-open">${g ? 'Mon plan' : 'Ajouter'}</button></div>
+    <div class="field"><div class="fl-l">Jour de la séance de qualité<small>Quand un objectif est fixé (hors semaines de récup)</small></div>
+      <select id="qDay">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}" ${d === q ? 'selected' : ''}>${JOURS_L[d]}</option>`).join('')}</select></div>
+    <div class="field"><div class="fl-l">Volume de référence<small>Km de course par semaine en entretien ; adapté selon la phase</small></div>
+      <div style="display:flex;gap:6px;align-items:center"><input type="number" id="baseMin" value="${base.min}" min="5" max="200" style="width:64px"> à <input type="number" id="baseMax" value="${base.max}" min="5" max="200" style="width:64px"> km</div></div>
+    <div class="fl-l" style="display:block;font-weight:600;margin-top:6px">Semaine type<small style="display:block;font-weight:400">Course du midi et renfo du matin, jour par jour</small></div>
+    <div class="wt-grid">${[1, 2, 3, 4, 5, 6, 7].map((wd) => `<span class="wt-d">${JOURS_L[wd].slice(0, 3)}</span>${sel(wd, week[wd].run)}${ren(wd, week[wd].renfo)}`).join('')}</div>
+    <button class="btn small full" data-act="plan-apply" style="margin-top:10px">Appliquer aux semaines à venir</button>
+  </div>`;
+}
+
 function backupSection() {
   const b = lastBackup();
   const auto = isPaired()
@@ -70,7 +97,7 @@ function backupSection() {
     : '<p class="hint warn" style="margin:0 0 12px">⚠️ Sans serveur relié, tes données ne sont que sur ce téléphone : pense à exporter un fichier de temps en temps.</p>';
   return `<div class="card">
     ${auto}
-    <div class="fl-l" style="display:block;font-weight:600">Fichier<small style="display:block">Une copie à garder où tu veux (sans tes clés ni jetons)</small></div>
+    <div class="fl-l" style="display:block;font-weight:600">Fichier<small style="display:block;font-weight:400">Une copie à garder où tu veux (sans tes clés ni jetons)</small></div>
     <div class="actions" style="margin-top:8px">
       <button class="btn" data-act="export">⬇ Exporter</button>
       <button class="btn" data-act="import">⬆ Importer</button>
@@ -250,6 +277,9 @@ export function render(el) {
       </div>
     </div>
 
+    <h2 class="section-title">Plan &amp; semaine type</h2>
+    ${planSection()}
+
     <h2 class="section-title">Serveur (notifications &amp; coach)</h2>
     ${serverSection()}
 
@@ -292,6 +322,30 @@ export function render(el) {
       }
     } catch (err) {
       toast(err.message);
+    }
+  });
+
+  // ----- Plan & semaine type -----
+  el.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.wd) { setWeekDay(Number(t.dataset.wd), { [t.dataset.k]: t.value || null }); return toast('Semaine type modifiée · « Appliquer » pour les semaines à venir'); }
+    if (t.id === 'qDay') { setMeta('qualityDay', Number(t.value)); return toast('Jour de qualité modifié · « Appliquer » pour les semaines à venir'); }
+    if (t.id === 'baseMin' || t.id === 'baseMax') {
+      const min = Number(el.querySelector('#baseMin').value);
+      const max = Number(el.querySelector('#baseMax').value);
+      if (!(min > 0 && max >= min)) return toast('Volume invalide (ex. 30 à 40).');
+      setMeta('baseKm', { min, max });
+      return toast(`Volume de référence : ${min}-${max} km`);
+    }
+  });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'plan-open') openPlan();
+    if (b.dataset.act === 'plan-apply') {
+      const n = resetFutureWeeks();
+      syncCoach({ force: true });
+      toast(n ? `${n} semaine${n > 1 ? 's' : ''} à venir recalculée${n > 1 ? 's' : ''} ✓` : 'C’est noté : les prochaines semaines suivront la nouvelle semaine type ✓');
     }
   });
 

@@ -2,7 +2,8 @@
 // et tes séances (ces données ne vivent que sur le téléphone).
 import { state, getMeta } from './db.js';
 import { todayKey, addDays, mondayOf, fmtDuration } from './dates.js';
-import { WEEK_TEMPLATE, SUNDAY_VARIANTS, KM_TARGET } from './data/program.js';
+import { SUNDAY_VARIANTS } from './data/program.js';
+import { getWeekType, RUN_TYPES, planForCoach, weekTarget } from './plan.js';
 import { RENFO } from './data/renfo.js';
 import { phaseInfo } from './data/daily.js';
 import { currentStreak, bestStreak, isValidated } from './streak.js';
@@ -17,15 +18,16 @@ export function buildContext() {
   const today = todayKey();
   const from = addDays(mondayOf(today), -49);
 
-  const program = Object.fromEntries(Object.entries(WEEK_TEMPLATE).map(([wd, t]) => [JOURS[wd - 1], {
-    course: t.run ? `${t.run.title} (${t.run.detail})` : t.sunday ? `sortie principale : ${SUNDAY_VARIANTS.solo.detail} ou ${SUNDAY_VARIANTS.groupe.detail}` : t.rest || 'repos',
+  const week = getWeekType();
+  const program = Object.fromEntries(Object.entries(week).map(([wd, t]) => [JOURS[wd - 1], {
+    course: t.run === 'sl' ? `sortie principale : ${SUNDAY_VARIANTS.solo.detail} ou ${SUNDAY_VARIANTS.groupe.detail}` : RUN_TYPES[t.run] && RUN_TYPES[t.run].title ? `${RUN_TYPES[t.run].title} (${RUN_TYPES[t.run].detail})` : 'repos',
     renfo: t.renfo ? `${t.renfo} — ${RENFO[t.renfo].title} (optionnel)` : null,
   }]));
 
   const sessions = [...state.sessions.values()]
     .filter((s) => s.date >= from && s.date <= addDays(today, 7))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => ({ date: s.date, type: s.kind, titre: s.title, statut: s.status, renfo: s.renfo || undefined, km: s.kind === 'run' ? s.km : undefined, facultatif: !!s.optional }));
+    .map((s) => ({ date: s.date, type: s.kind, qualite: s.quality ? s.detail : undefined, titre: s.title, statut: s.status, renfo: s.renfo || undefined, km: s.kind === 'run' ? s.km : undefined, facultatif: !!s.optional }));
 
   const weeks = {};
   for (const s of sessions) {
@@ -56,7 +58,8 @@ export function buildContext() {
     notifyBedtime: getMeta('notifyBedtime', true),
     renfoTime: getMeta('renfoTime', '06:45'),
     notifyRenfo: getMeta('notifyRenfo', true),
-    kmTarget: KM_TARGET,
+    kmTarget: (({ min, max }) => ({ min, max }))(weekTarget(mondayOf(today))),
+    plan: planForCoach(today),
     program,
     sessions,
     sessionsByWeek: Object.values(weeks),

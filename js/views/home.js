@@ -2,7 +2,9 @@
 import { getMeta, setMeta } from '../db.js';
 import { todayKey, mondayOf, weekKeys, addDays, weekday, fmtShort, fmtKm, JOURS } from '../dates.js';
 import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession, setVariant } from '../planner.js';
-import { SUNDAY_VARIANTS, SLOT_LABEL, KM_TARGET } from '../data/program.js';
+import { SUNDAY_VARIANTS, SLOT_LABEL } from '../data/program.js';
+import { weekTarget } from '../plan.js';
+import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
 import { esc, refresh, haptic, toast, openSheet, ICON_GEAR } from '../ui/components.js';
@@ -50,6 +52,7 @@ function sessionRow(s) {
     <div class="tr-main" data-act="menu">
       <div class="tr-title">${esc(s.title)}</div>
       <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}</div>
+      ${s.quality && s.status === 'planned' ? `<div class="tr-q">${esc(s.detail)}</div>` : ''}
     </div>
     ${right}
   </div>`;
@@ -178,6 +181,7 @@ function weekCard(today) {
     };
   });
   const max = Math.max(16, ...days.map((d) => d.km));
+  const KM_TARGET = weekTarget(mon);
   const pct = Math.min(100, (km / KM_TARGET.max) * 100);
   const markPct = (KM_TARGET.min / KM_TARGET.max) * 100;
   const reached = km >= KM_TARGET.min;
@@ -188,7 +192,7 @@ function weekCard(today) {
       <div class="wk2-top">
         <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course</span></div>
         <div class="wk2-goal">
-          <span>${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
+          <span class="wk2-gl">${phaseChip(mon, today)}${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
           <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i><b style="left:${markPct}%"></b></div>
         </div>
       </div>
@@ -221,6 +225,7 @@ function weekCard(today) {
 /** Code court d'une séance : SL, SG, EF, LD, EFc… ou la lettre du renfo. */
 function sessionCode(s) {
   if (s.kind === 'renfo') return { c: s.renfo || 'R', cls: 'renfo' };
+  if (s.quality) return { c: s.code || 'Q', cls: 'run q' };
   if (s.variant === 'solo') return { c: 'SL', cls: 'run main' };
   if (s.variant === 'groupe') return { c: 'SG', cls: 'run main' };
   const t = (s.title || '').toLowerCase();
@@ -265,7 +270,7 @@ function nextWeekCard(today) {
         ${hasWx ? wxCell(k) : ''}
       </div>`;
     }).join('')}</div>
-    <div class="wn-legend">SL sortie longue · SG groupe · EF endurance · LD lignes droites · A–E renfo</div>
+    <div class="wn-legend">SL sortie longue · SG groupe · EF endurance · LD lignes droites · <b class="q">AS VMA SE CÔ FK</b> qualité · A–E renfo</div>
   </div>`;
 }
 
@@ -329,6 +334,7 @@ export function render(el) {
       case 'restore': restoreSession(s.id); return refresh();
       case 'variant': setVariant(s.id, s.variant === 'solo' ? 'groupe' : 'solo'); haptic(10); return refresh();
       case 'add': return openAdd(today);
+      case 'plan': e.preventDefault(); return openPlan();
       case 'wx': return openWeather(btn.dataset.day);
       case 'nw-day': return openDay(btn.dataset.day);
       case 'next-week': setWeek(addDays(mondayOf(today), 7)); location.hash = '#/semaine'; return;

@@ -51,9 +51,17 @@
 - [x] Mises à jour : rechargement automatique au retour sur l'appli si une nouvelle version s'est installée en arrière-plan.
 - [x] Les exports ne contiennent plus le jeton du serveur.
 
+## Fait en v5.0 (audit, étape 2)
+
+- [x] Objectif de course (nom, date, distance 5 km → marathon, temps visé facultatif) depuis l'accueil (badge de phase) ou les réglages.
+- [x] Phases automatiques : Foncier → Spécifique → Affûtage → Semaine de course, récup toutes les 4 semaines et après la course. Volume visé adapté à la phase.
+- [x] Séance de qualité hebdomadaire (jour réglable, mardi par défaut) avec tes allures : côtes, fartlek, seuil, VMA, allure spécifique, rappel d'allure. Sortie longue avec rythme en phase spécifique.
+- [x] Semaine type modifiable dans les réglages (course et renfo jour par jour) + volume de référence + « Appliquer aux semaines à venir ».
+- [x] Panneau « Mon plan » : objectif, prédiction, phase en cours, semaines jusqu'à la course.
+- [x] Le coach Claude reçoit l'objectif, les phases et les séances prévues.
+
 ## Prochaines étapes (audit)
 
-- v5.0 : objectif de course + phases (foncier, spécifique, affûtage, récup) + séances de qualité, semaine type modifiable dans les réglages.
 - v5.1 : feu tricolore du jour, charge d'entraînement, ressenti après séance, HIIT Strava = renfo coché tout seul.
 - Ensuite : progression du renfo, discussion avec le coach, séance sur la montre, trophées, partage.
 
