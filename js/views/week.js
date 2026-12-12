@@ -2,7 +2,10 @@
 import { getMeta } from '../db.js';
 import { todayKey, mondayOf, weekKeys, addDays, fromKey, fmtWeekRange, fmtShort, fmtKm, JOURS_LONG } from '../dates.js';
 import { ensureWeek, sessionsOn, weekKm, getSession, moveSession, markPlanned } from '../planner.js';
-import { SLOT_LABEL, KM_TARGET } from '../data/program.js';
+import { SLOT_LABEL } from '../data/program.js';
+import { weekTarget } from '../plan.js';
+import { phaseChip, openPlan } from '../ui/plan-sheet.js';
+import { shareWeek } from '../ui/share.js';
 import { dayValidated } from '../streak.js';
 import { esc, refresh, haptic, toast } from '../ui/components.js';
 import { openActions, openAdd, doneFlow } from '../ui/session-sheet.js';
@@ -21,7 +24,7 @@ function row(s) {
   if (s.date !== s.origDate && s.status !== 'cancelled') meta.push(`décalée du ${fmtShort(s.origDate)}`);
   return `<div class="row ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}" data-drag>
     <span class="r-ico">${s.kind === 'run' ? '🏃' : '💪'}</span>
-    <div class="r-main"><div class="r-title">${esc(s.title)}</div><div class="r-meta">${meta.filter(Boolean).join(' · ')}</div></div>
+    <div class="r-main"><div class="r-title">${s.quality ? `<i class="sc run q">${esc(s.code || 'Q')}</i> ` : ''}${esc(s.title)}</div><div class="r-meta">${meta.filter(Boolean).join(' · ')}</div>${s.quality && s.status === 'planned' ? `<div class="r-q">${esc(s.detail)}</div>` : ''}</div>
     ${s.status === 'cancelled' ? '' : `<button class="r-check" data-act="toggle" aria-label="Cocher">✓</button>`}
   </div>`;
 }
@@ -54,19 +57,22 @@ export function render(el) {
   const renfoDone = all.filter((s) => s.kind === 'renfo' && s.status === 'done').length;
   const beforeStart = weekMon < getMeta('startWeek', weekMon);
   const isCurrent = weekMon === mondayOf(today);
+  const target = weekTarget(weekMon);
 
   el.innerHTML = `
     <div class="wk-head">
       <button class="icon-btn" data-act="prev" aria-label="Semaine précédente">‹</button>
       <div class="wk-title">
         <b>${fmtWeekRange(weekMon)}</b>
-        <small>${fmtKm(km)} km (obj. ${KM_TARGET.min}-${KM_TARGET.max}) · ${runsDone} sortie${runsDone > 1 ? 's' : ''} · ${renfoDone} renfo</small>
+        <small>${fmtKm(km)} km (obj. ${target.min}-${target.max}) · ${runsDone} sortie${runsDone > 1 ? 's' : ''} · ${renfoDone} renfo</small>
       </div>
       <button class="icon-btn" data-act="next" aria-label="Semaine suivante">›</button>
     </div>
+    <div class="wk-phase">${phaseChip(weekMon, today)}<span>${esc(target.phase.text)}</span></div>
     ${isCurrent ? '' : '<button class="btn small full" data-act="now" style="margin-bottom:10px">Revenir à cette semaine</button>'}
     ${beforeStart ? '<p class="hint">Cette semaine est antérieure au début du suivi.</p>' : '<p class="hint">Touche une séance pour la gérer · appui long pour la glisser vers un autre jour.</p>'}
     ${days.map((k) => dayCard(k, today)).join('')}
+    ${beforeStart ? '' : '<button class="btn full" data-act="share" style="margin-top:6px">📤 Partager ma semaine</button>'}
   `;
 
   let suppressClick = false;
@@ -78,6 +84,8 @@ export function render(el) {
     if (btn) {
       const act = btn.dataset.act;
       if (act === 'prev') { weekMon = addDays(weekMon, -7); return refresh(); }
+      if (act === 'plan') return openPlan();
+      if (act === 'share') return shareWeek(weekMon, today);
       if (act === 'next') { weekMon = addDays(weekMon, 7); return refresh(); }
       if (act === 'now') { weekMon = mondayOf(today); return refresh(); }
       if (act === 'add') return openAdd(btn.closest('[data-day]').dataset.day);

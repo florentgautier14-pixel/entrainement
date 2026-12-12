@@ -901,3 +901,119 @@ textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: v
 .yc-legend { display: flex; gap: 16px; justify-content: center; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .yc-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 .yc-legend i.prev { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); }
+
+/* ---------- Tes allures (Perfs, v4.5) ---------- */
+.paces .pace-ref { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.paces .pace-ref b { color: var(--text); }
+.pace-row {
+  display: grid; grid-template-columns: 72px 100px 1fr; align-items: center; gap: 8px;
+  padding: 8px 0 8px 10px; border-top: 1px solid var(--border); position: relative;
+}
+.pace-row::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--c, var(--faint)); }
+.pace-E { --c: var(--done); } .pace-M, .pace-S { --c: var(--run); } .pace-T { --c: #ffd166; }
+.pace-X { --c: var(--flame); } .pace-I, .pace-R { --c: var(--danger); }
+.pace-l { font-weight: 700; font-size: 14px; }
+.pace-v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pace-E .pace-v { font-size: 15px; }
+.pace-v small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.pace-u { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.pace-pred-h { margin: 12px 0 6px; font-weight: 700; font-size: 14px; }
+.pace-pred-h small { font-weight: 400; color: var(--muted); }
+.pace-pred { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+.pace-pred div { background: var(--surface-2); border-radius: 10px; padding: 6px 2px; display: flex; flex-direction: column; }
+.pace-pred small { font-size: 11px; color: var(--muted); }
+.pace-pred b { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Plan : objectif, phases, séances de qualité (v5.0) ---------- */
+.phase-chip {
+  float: right; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700;
+  padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); line-height: 1.5;
+}
+.phase-chip.flame { background: var(--flame-bg); color: var(--flame); }
+.phase-chip.run { background: var(--run-bg); color: var(--run); }
+.phase-chip.renfo { background: var(--renfo-bg); color: var(--renfo); }
+.phase-chip.done { background: var(--done-bg); color: var(--done); }
+.wk-phase { display: flex; align-items: center; gap: 10px; margin: -2px 2px 10px; font-size: 13px; color: var(--muted); line-height: 1.3; }
+.wk-phase .phase-chip { float: none; flex: none; }
+.sc.run.q, .sc.q { background: var(--flame); color: #3a1d00; }
+.wn-legend b.q { color: var(--flame); font-weight: 700; }
+.tr-q, .r-q { font-size: 12.5px; color: var(--flame); line-height: 1.35; margin-top: 3px; }
+.r-title .sc { vertical-align: 1px; }
+.goal-box { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; color: var(--muted); }
+.goal-box > b { color: var(--text); font-size: 16px; }
+.goal-box span b { color: var(--text); }
+.phase-now { display: flex; flex-direction: column; gap: 2px; border-left: 3px solid var(--c, var(--faint)); padding: 4px 0 4px 10px; margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
+.phase-now b { color: var(--text); font-size: 14px; }
+.phase-now.flame { --c: var(--flame); } .phase-now.run { --c: var(--run); } .phase-now.renfo { --c: var(--renfo); } .phase-now.done { --c: var(--done); }
+.pl-weeks { max-height: 38vh; overflow-y: auto; border-top: 1px solid var(--border); }
+.pl-week { display: grid; grid-template-columns: 50px 108px 72px 1fr; gap: 6px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.pl-week.now { background: var(--surface-2); border-radius: 8px; }
+.pw-d { color: var(--muted); padding-left: 4px; }
+.pw-ph { font-weight: 700; }
+.pw-ph.flame { color: var(--flame); } .pw-ph.run { color: var(--run); } .pw-ph.renfo { color: var(--renfo); } .pw-ph.done { color: var(--done); }
+.pw-km { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-q { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wt-grid { display: grid; grid-template-columns: 36px 1fr 1fr; gap: 6px; align-items: center; margin-top: 8px; }
+.wt-grid select { width: 100%; min-width: 0; font-size: 13px; padding: 6px; }
+.wt-d { font-weight: 700; color: var(--muted); font-size: 13px; }
+select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.wk2-gl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.wk2-gl .phase-chip { float: none; font-size: 11px; padding: 1px 7px; }
+
+/* ---------- Feu du jour, charge, ressenti (v5.1) ---------- */
+.ready-pill { float: right; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; line-height: 1.6; }
+.ready-pill.green { background: var(--done-bg); color: var(--done); }
+.ready-pill.orange { background: var(--flame-bg); color: var(--flame); }
+.ready-pill.red { background: rgba(255, 107, 107, .15); color: var(--danger); }
+.ready-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.rl { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); border-left: 3px solid var(--c); }
+.rl.green { --c: var(--done); } .rl.orange { --c: var(--flame); } .rl.red { --c: var(--danger); }
+.ready-card { display: flex; flex-direction: column; gap: 2px; border-left: 4px solid var(--c); }
+.ready-card.green { --c: var(--done); } .ready-card.orange { --c: var(--flame); } .ready-card.red { --c: var(--danger); }
+.ready-card > span { font-size: 13px; color: var(--muted); }
+.trend.warn { color: var(--flame); }
+.tr-chip.feel { background: var(--flame-bg); color: var(--flame); }
+.rpe { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0 4px; }
+.rpe button { padding: 10px 0; border-radius: 9px; font-weight: 800; background: var(--surface-2); }
+.rpe button.on { color: #111; }
+.rpe .r1.on, .rpe .r2.on, .rpe .r3.on { background: var(--done); }
+.rpe .r4.on, .rpe .r5.on, .rpe .r6.on { background: #ffd166; }
+.rpe .r7.on, .rpe .r8.on { background: var(--flame); }
+.rpe .r9.on, .rpe .r10.on { background: var(--danger); }
+.rpe-l { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; }
+.chips.pain { flex-wrap: wrap; }
+.chips.pain button.on { background: var(--flame); color: #3a1d00; }
+
+/* ---------- Coach : questions (v5.2) ---------- */
+.ask-card textarea { width: 100%; min-height: 64px; margin-bottom: 8px; }
+.qa-q { display: grid; grid-template-columns: 24px 1fr; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.qa-q p { margin: 0; font-weight: 600; }
+.qa-q small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.ex-last { font-size: 12px; color: var(--done); }
+.reps-log { text-align: left; margin: 10px 0 14px; }
+.rl-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border); }
+.rc-prog { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.rc-prog b { color: var(--text); }
+.rc-prog .up { color: var(--done); font-weight: 700; }
+
+/* ---------- Trophées (v5.2) ---------- */
+.tro-got { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
+.tro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; background: var(--flame-bg); border-radius: 12px; padding: 8px 4px; }
+.tro span { font-size: 28px; }
+.tro small { font-size: 11px; color: var(--text); line-height: 1.25; }
+.tro-next { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; }
+.tro-next > span { font-size: 20px; opacity: .6; }
+.tro-next small { font-size: 13px; color: var(--muted); }
+.tro-next b { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tro-bar { height: 6px; background: var(--surface-2); border-radius: 3px; margin-top: 3px; overflow: hidden; }
+.tro-bar i { display: block; height: 100%; background: var(--flame); border-radius: 3px; }
+
+/* ---------- Accueil simplifié (v5.3) ---------- */
+.home.simple .trow .tr-title { font-size: 19px; }
+.ready-card.big { width: 100%; text-align: left; padding: 14px 16px; gap: 4px; }
+.ready-card.big b { font-size: 18px; }
+.home-more { margin-top: 14px; }
+.home-more > summary { list-style: none; cursor: pointer; text-align: center; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-weight: 650; font-size: 14px; }
+.home-more > summary::-webkit-details-marker { display: none; }
+.home-more > summary::after { content: ' ▾'; }
+.home-more[open] > summary::after { content: ' ▴'; }

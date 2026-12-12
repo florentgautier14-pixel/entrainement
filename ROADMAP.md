@@ -42,6 +42,48 @@
 - [x] Carte Forme en deux blocs : « Cette nuit » (sommeil, durée, VFC) et « Hier » (FC repos, pas, étages ; VO2max dans l'en-tête) (#4).
 - [x] Serveur : notification du coucher envoyée une seule fois (#2) ; notification du renfo du matin à 6h45, réglable (#1).
 
+## Fait en v4.5 (audit du 12/12/2026, étape 1)
+
+- [x] Sauvegarde automatique sur le serveur (2 fois par jour au plus, 30 jours d'historique), restauration depuis les réglages. Garde-fou : un téléphone presque vide n'écrase pas une sauvegarde complète.
+- [x] Perfs : « Tes allures » (footing → vitesse) et temps équivalents, calculés depuis la meilleure course des 12 derniers mois (VDOT). Envoyées aussi au coach Claude.
+- [x] Renfo guidé : annonces vocales (exercice, série, répétitions, repos, « dix secondes »), réglables.
+- [x] Raccourcis de l'icône (appui long) : Renfo du jour, Journal, Coach, Perfs.
+- [x] Mises à jour : rechargement automatique au retour sur l'appli si une nouvelle version s'est installée en arrière-plan.
+- [x] Les exports ne contiennent plus le jeton du serveur.
+
+## Fait en v5.0 (audit, étape 2)
+
+- [x] Objectif de course (nom, date, distance 5 km → marathon, temps visé facultatif) depuis l'accueil (badge de phase) ou les réglages.
+- [x] Phases automatiques : Foncier → Spécifique → Affûtage → Semaine de course, récup toutes les 4 semaines et après la course. Volume visé adapté à la phase.
+- [x] Séance de qualité hebdomadaire (jour réglable, mardi par défaut) avec tes allures : côtes, fartlek, seuil, VMA, allure spécifique, rappel d'allure. Sortie longue avec rythme en phase spécifique.
+- [x] Semaine type modifiable dans les réglages (course et renfo jour par jour) + volume de référence + « Appliquer aux semaines à venir ».
+- [x] Panneau « Mon plan » : objectif, prédiction, phase en cours, semaines jusqu'à la course.
+- [x] Le coach Claude reçoit l'objectif, les phases et les séances prévues.
+
+## Fait en v5.1 (audit, étape 3)
+
+- [x] Feu du jour (🟢 🟠 🔴) sur l'accueil et l'écran Forme : VFC, sommeil, FC de repos, charge, douleurs et ressentis. En orange / rouge, la séance de qualité du jour peut être remplacée par un footing en un toucher (réversible).
+- [x] Charge d'entraînement (effort relatif Strava, toutes activités) : 12 semaines + ratio 7 j / 4 semaines sur l'écran Forme.
+- [x] Ressenti après chaque séance (effort 1-10 + douleur éventuelle), demandé après la coche ou le renfo guidé, « Ressenti ? » sinon. Envoyé au coach ; une douleur qui revient passe le feu au rouge.
+- [x] HIIT Strava = renfo : une activité HIIT de 5 min ou plus coche le renfo du jour (ou en crée un).
+
+## Fait en v5.2 (audit, étape 4)
+
+- [x] Progression du renfo : répétitions de la meilleure série notées en fin de séance guidée, « Dernière fois 11 · vise 12 » sur l'écran de départ, progression sur 3 mois dans la liste.
+- [x] Questions au coach Claude depuis l'écran Coach (réponse avec tout ton contexte).
+- [x] Trophées dans le Journal (série de routine, km de l'année, renfos, séances de qualité, records) + message à chaque nouveau palier.
+- [x] « Partager ma semaine » (écran Semaine) : image prête pour WhatsApp.
+- [x] Test automatique (GitHub Actions « Tester l'appli ») : chaque écran est ouvert dans Chromium avant toute mise en ligne.
+
+## Fait en v5.3
+
+- [x] Séance de qualité envoyée sur la montre : menu de la séance → « Envoyer sur ma montre » (calendrier Intervals.icu → Garmin Connect, si « Upload planned workouts » est coché côté Intervals.icu). À vérifier en vrai : les allures cibles arrivent-elles sur la montre ?
+- [x] Accueil simplifié (réglage) : séance du jour et feu en grand, forme / semaine / météo repliées.
+
+## Prochaines étapes (audit)
+
+- Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).
+
 ## À décider
 
 - Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :

@@ -8,6 +8,7 @@ import { isValidated } from '../streak.js';
 import { esc, openSheet } from '../ui/components.js';
 import { setWeek } from './week.js';
 import { yearCompareHtml, attachYearCompare, setYearSport } from './year-compare.js';
+import { trophies } from '../trophies.js';
 
 const MOIS_LONG = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const SPORT_ICON = { Ride: '🚴', VirtualRide: '🚴', EBikeRide: '🚴', Walk: '🚶', Hike: '🥾', Swim: '🏊', Elliptical: '⚙️', WeightTraining: '🏋️', Workout: '🏋️', Yoga: '🧘' };
@@ -182,6 +183,18 @@ function extrasHtml(ym, idx, today, days) {
   return stats + chart + yearCompareHtml(today) + list;
 }
 
+function trophiesHtml(today) {
+  const list = trophies(today);
+  if (!list.length) return '';
+  const got = list.filter((t) => t.got);
+  const next = list.filter((t) => !t.got);
+  return `<h2 class="section-title">Trophées <span class="sec-link">${got.length} obtenu${got.length > 1 ? 's' : ''}</span></h2>
+    <div class="card trophies">
+      ${got.length ? `<div class="tro-got">${got.map((t) => `<div class="tro" title="${esc(t.label)}"><span>${t.icon}</span><small>${esc(t.label)}</small></div>`).join('')}</div>` : ''}
+      ${next.length ? `<div class="grid-label">Prochains paliers</div>${next.map((t) => `<div class="tro-next"><span>${t.icon}</span><div><small>${esc(t.label)}</small><div class="tro-bar"><i style="width:${Math.round(t.progress * 100)}%"></i></div></div><b>${t.value}/${t.target}</b></div>`).join('')}` : ''}
+    </div>`;
+}
+
 export function render(el) {
   const today = todayKey();
   if (!month) month = today.slice(0, 7);
@@ -239,6 +252,7 @@ export function render(el) {
       ${bestWeek ? `<div><span>📈</span><div><small>Meilleure semaine</small><b>${fmtKm(bestWeek)} km</b></div></div>` : ''}
     </div>
     ${extrasHtml(month, idx, today, days)}
+    ${trophiesHtml(today)}
     <p class="hint">Touche un jour pour le détail · glisse à gauche / droite pour changer de mois.</p>
   `;
 

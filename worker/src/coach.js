@@ -43,8 +43,11 @@ export async function analyseActivity(env, { activity, recent, wellness, ctx }) 
   const prompt = `CONTEXTE ATHLÈTE
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
+Plan (objectif, phases, séances de qualité) : ${fmt(ctx.plan || {})}
+Feu du jour et charge (calculés dans l'appli) : ${fmt({ feu: ctx.feu_du_jour, charge: ctx.charge })}
 Séance prévue ce jour-là dans l'appli : ${fmt((ctx.sessions || []).filter((s) => s.date === activity.date.slice(0, 10)))}
 Records actuels : ${fmt(ctx.records || {})}
+Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 
 SOMMEIL / RÉCUPÉRATION (7 dernières nuits, Garmin) : ${fmt(wellness)}
 
@@ -64,10 +67,13 @@ export async function weeklyReview(env, { weeks, activities, wellnessWeeks, ctx 
   const prompt = `CONTEXTE ATHLÈTE
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
-Objectif indicatif : ${fmt(ctx.kmTarget || {})} km de course par semaine
+Plan (objectif de course, phase de chaque semaine, km visés, séance de qualité) : ${fmt(ctx.plan || {})}
+Charge d'entraînement (effort relatif Strava, 7 j vs moyenne 4 sem.) : ${fmt(ctx.charge || {})}
+Objectif de volume cette semaine : ${fmt(ctx.kmTarget || {})} km de course
 Records : ${fmt(ctx.records || {})}
+Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 Routine quotidienne pompes + tractions : ${fmt(ctx.routine || {})}
-Séances de l'appli (8 semaines, prévu / fait / annulé, renfo compris) : ${fmt(ctx.sessionsByWeek || [])}
+Séances de l'appli (8 semaines, prévu / fait / annulé, renfo compris, avec ressenti 1-10 et douleurs notées) : ${fmt(ctx.sessionsByWeek || [])}
 
 SYNTHÈSE PAR SEMAINE (Strava) : ${fmt(weeks)}
 DÉTAIL DES ACTIVITÉS (8 semaines) : ${fmt(activities)}
@@ -83,7 +89,33 @@ Fais le bilan de ses 8 dernières semaines, avec un regard de coach.
 ## 🔧 Ce qu'il faut changer
 (2 à 4 puces concrètes)
 ## 📅 Programme des 2 prochaines semaines
-(adaptation concrète de la semaine type si utile : jours, types de séances, volumes ; sinon dis que le programme convient)
+(adaptation concrète du plan si utile : jours, séances de qualité, volumes, en t'appuyant sur ses allures et la phase en cours ; sinon dis que le plan convient)
 300 mots maximum au total.`;
   return split(await ask(env, prompt, { maxTokens: 12000, effort: 'high' }));
+}
+
+/** Question libre de l'athlète (écran Coach), avec tout son contexte et l'historique récent. */
+export async function answerQuestion(env, { question, history, weeks, activities, wellnessWeeks, ctx }) {
+  const prompt = `CONTEXTE ATHLÈTE
+Profil : ${ctx.athleteNote || 'non renseigné'}
+Programme (semaine type) : ${fmt(ctx.program || {})}
+Plan (objectif, phases, séances de qualité) : ${fmt(ctx.plan || {})}
+Allures personnelles : ${fmt(ctx.allures || {})}
+Feu du jour et charge : ${fmt({ feu: ctx.feu_du_jour, charge: ctx.charge })}
+Records : ${fmt(ctx.records || {})}
+Séances de l'appli (avec ressentis et douleurs) : ${fmt(ctx.sessions || [])}
+
+SYNTHÈSE PAR SEMAINE (Strava) : ${fmt(weeks)}
+DÉTAIL DES ACTIVITÉS (8 semaines) : ${fmt(activities)}
+SOMMEIL / VFC / FC REPOS PAR SEMAINE (Garmin) : ${fmt(wellnessWeeks)}
+
+ÉCHANGES PRÉCÉDENTS : ${fmt(history || [])}
+
+QUESTION DE L'ATHLÈTE : ${question}
+
+CONSIGNE
+Réponds directement à la question, en t'appuyant sur ses données. Écris d'abord UNE ligne de résumé
+de 90 caractères maximum, puis une ligne vide, puis ta réponse (200 mots maximum, puces si utile).
+Si la question touche à une douleur qui dure ou à la santé, conseille aussi de consulter.`;
+  return split(await ask(env, prompt, { maxTokens: 8000, effort: 'medium' }));
 }

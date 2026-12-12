@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v4.4.1';
+const VERSION = 'v5.3';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -47,6 +47,16 @@ const ASSETS = [
   './js/coach-context.js',
   './js/views/coach.js',
   './js/weather.js',
+  './js/paces.js',
+  './js/backup.js',
+  './js/version.js',
+  './js/plan.js',
+  './js/ui/plan-sheet.js',
+  './js/readiness.js',
+  './js/renfo-progress.js',
+  './js/trophies.js',
+  './js/ui/share.js',
+  './js/health/watch.js',
 ];
 
 self.addEventListener('install', (event) => {

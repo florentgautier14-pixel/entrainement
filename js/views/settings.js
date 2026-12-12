@@ -3,13 +3,18 @@ import { getMeta, setMeta, exportData, importData } from '../db.js';
 import { todayKey } from '../dates.js';
 import { phaseInfo } from '../data/daily.js';
 import { fillStreakFrom } from '../streak.js';
-import { refresh, toast, esc } from '../ui/components.js';
+import { refresh, toast, esc, openSheet } from '../ui/components.js';
 import { getStrava, saveStrava, isConfigured, isConnected, startAuth, disconnect } from '../strava/auth.js';
 import { sync, isSyncing, resetSync } from '../strava/sync.js';
 import { ago } from './perfs.js';
 import { getIntervals, saveIntervals, isHealthConnected, testKey, syncHealth, isHealthSyncing, resetHealth, disconnectHealth } from '../health/intervals.js';
 import { SERVER_DEFAULT, getServer, saveServer, isPaired, pair, unpair, enablePush, testPush, serverStatus } from '../server.js';
 import { syncCoach } from '../coach-context.js';
+import { lastBackup, backupNow, listBackups, restoreBackup } from '../backup.js';
+import { APP_VERSION } from '../version.js';
+import { getWeekType, setWeekDay, RUN_TYPES, getQualityDay, getBaseKm, resetFutureWeeks, getGoal } from '../plan.js';
+import { openPlan } from '../ui/plan-sheet.js';
+import { LETTERS, RENFO } from '../data/renfo.js';
 import { getWeatherLoc, searchCity, setWeatherLoc, useGps } from '../weather.js';
 
 let editing = false;
@@ -56,6 +61,78 @@ function serverSection() {
     </div>
     <button class="btn link full" data-act="srv-unpair">Délier ce téléphone</button>
   </div>`;
+}
+
+const JOURS_L = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+function planSection() {
+  const week = getWeekType();
+  const q = getQualityDay();
+  const base = getBaseKm();
+  const g = getGoal();
+  const sel = (wd, cur) => `<select data-wd="${wd}" data-k="run">${Object.entries(RUN_TYPES)
+    .filter(([k]) => k !== 'sl' || wd === 7 || cur === 'sl')
+    .map(([k, r]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${r.label}</option>`).join('')}</select>`;
+  const ren = (wd, cur) => `<select data-wd="${wd}" data-k="renfo"><option value="">—</option>${LETTERS.map((l) => `<option value="${l}" ${l === cur ? 'selected' : ''}>${l} · ${RENFO[l].title}</option>`).join('')}</select>`;
+  return `<div class="card">
+    <div class="field"><div class="fl-l">Objectif de course<small>${g ? `${esc(g.name || g.dist)} le ${g.date.split('-').reverse().join('/')}` : 'Aucun : semaines d’entretien'}</small></div>
+      <button class="btn small flame" data-act="plan-open">${g ? 'Mon plan' : 'Ajouter'}</button></div>
+    <div class="field"><div class="fl-l">Jour de la séance de qualité<small>Quand un objectif est fixé (hors semaines de récup)</small></div>
+      <select id="qDay">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}" ${d === q ? 'selected' : ''}>${JOURS_L[d]}</option>`).join('')}</select></div>
+    <div class="field"><div class="fl-l">Volume de référence<small>Km de course par semaine en entretien ; adapté selon la phase</small></div>
+      <div style="display:flex;gap:6px;align-items:center"><input type="number" id="baseMin" value="${base.min}" min="5" max="200" style="width:64px"> à <input type="number" id="baseMax" value="${base.max}" min="5" max="200" style="width:64px"> km</div></div>
+    <div class="fl-l" style="display:block;font-weight:600;margin-top:6px">Semaine type<small style="display:block;font-weight:400">Course du midi et renfo du matin, jour par jour</small></div>
+    <div class="wt-grid">${[1, 2, 3, 4, 5, 6, 7].map((wd) => `<span class="wt-d">${JOURS_L[wd].slice(0, 3)}</span>${sel(wd, week[wd].run)}${ren(wd, week[wd].renfo)}`).join('')}</div>
+    <button class="btn small full" data-act="plan-apply" style="margin-top:10px">Appliquer aux semaines à venir</button>
+  </div>`;
+}
+
+function backupSection() {
+  const b = lastBackup();
+  const auto = isPaired()
+    ? `<div class="field"><div class="fl-l">Sauvegarde automatique<small>${b.at ? `Dernière : ${ago(b.at)}` : 'Pas encore faite'} · sur ton serveur, deux fois par jour au plus, 30 jours d'historique</small></div>
+        <button class="btn small" data-act="bk-now">Maintenant</button></div>
+      ${b.error ? `<p class="hint warn">⚠️ ${esc(b.error)}</p>` : ''}
+      <button class="btn full" data-act="bk-restore" style="margin:4px 0 12px">↩ Restaurer depuis le serveur…</button>`
+    : '<p class="hint warn" style="margin:0 0 12px">⚠️ Sans serveur relié, tes données ne sont que sur ce téléphone : pense à exporter un fichier de temps en temps.</p>';
+  return `<div class="card">
+    ${auto}
+    <div class="fl-l" style="display:block;font-weight:600">Fichier<small style="display:block;font-weight:400">Une copie à garder où tu veux (sans tes clés ni jetons)</small></div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" data-act="export">⬇ Exporter</button>
+      <button class="btn" data-act="import">⬆ Importer</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>`;
+}
+
+/** Après une restauration : on retélécharge Strava et la forme, puis on recharge l'appli. */
+function afterRestore() {
+  saveStrava({ cursor: null, lastSync: 0 });
+  saveIntervals({ lastSync: 0, lastDate: null });
+  toast('Sauvegarde restaurée ✓ Rechargement…');
+  setTimeout(() => location.reload(), 900);
+}
+
+async function openRestore() {
+  let list;
+  try { list = await listBackups(); } catch (e) { return toast(e.message); }
+  if (!list.length) return toast('Aucune sauvegarde sur le serveur pour l’instant.');
+  const fmtDay = (k) => new Date(`${k}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  openSheet(`<h3>Restaurer une sauvegarde</h3>
+    <div class="sub">Remplace toutes les données de ce téléphone (séances, routine, renfos, réglages) par celles du jour choisi. Strava et la forme sont ensuite retéléchargés.</div>
+    ${list.slice(0, 30).map((b) => `<button class="opt" data-a="pick" data-day="${b.day}"><span class="oi">🗂️</span><span>${fmtDay(b.day)}<small class="muted" style="display:block;font-weight:400;font-size:13px">${b.sessions ?? '?'} séances · ${Math.max(1, Math.round((b.size || 0) / 1024))} Ko</small></span></button>`).join('')}`,
+  async (a, el, sh) => {
+    if (a !== 'pick') return;
+    if (!confirm(`Remplacer toutes les données par la sauvegarde du ${fmtDay(el.dataset.day)} ?`)) return;
+    sh.close();
+    try {
+      await restoreBackup(el.dataset.day);
+      afterRestore();
+    } catch (e) {
+      toast(`Restauration impossible : ${e.message}`);
+    }
+  });
 }
 
 function healthSection() {
@@ -191,7 +268,24 @@ export function render(el) {
           <button data-act="sound" data-v="0" class="${!sound ? 'on' : ''}">Non</button>
         </div>
       </div>
+      <div class="field">
+        <div class="fl-l">Accueil<small>Simplifié : la séance du jour et le feu en grand, le reste replié (on peut défiler)</small></div>
+        <div class="seg run" style="margin:0;min-width:170px">
+          <button data-act="home-simple" data-v="0" class="${!getMeta('homeSimple', false) ? 'on' : ''}">Complet</button>
+          <button data-act="home-simple" data-v="1" class="${getMeta('homeSimple', false) ? 'on' : ''}">Simplifié</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="fl-l">Annonces vocales du renfo<small>« Pompes, série 2 sur 3 », « Repos, 60 secondes »… (si le son est activé)</small></div>
+        <div class="seg renfo" style="margin:0;min-width:140px">
+          <button data-act="voice" data-v="1" class="${getMeta('voice', true) ? 'on' : ''}">Oui</button>
+          <button data-act="voice" data-v="0" class="${!getMeta('voice', true) ? 'on' : ''}">Non</button>
+        </div>
+      </div>
     </div>
+
+    <h2 class="section-title">Plan &amp; semaine type</h2>
+    ${planSection()}
 
     <h2 class="section-title">Serveur (notifications &amp; coach)</h2>
     ${serverSection()}
@@ -203,15 +297,8 @@ export function render(el) {
     ${healthSection()}
 
     <h2 class="section-title">Sauvegarde</h2>
-    <div class="card">
-      <p class="muted" style="margin:0 0 12px;font-size:14px">Les données sont stockées uniquement sur ce téléphone. Exporte de temps en temps un fichier de sauvegarde.</p>
-      <div class="actions" style="margin-top:0">
-        <button class="btn" data-act="export">⬇ Exporter</button>
-        <button class="btn" data-act="import">⬆ Importer</button>
-      </div>
-      <input type="file" id="importFile" accept="application/json,.json" hidden>
-    </div>
-    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · v4.4.1</p>
+    ${backupSection()}
+    <p class="hint" style="text-align:center;margin-top:16px">Mon entraînement · ${APP_VERSION}</p>
   `;
 
   // ----- Météo : ville ou position -----
@@ -242,6 +329,30 @@ export function render(el) {
       }
     } catch (err) {
       toast(err.message);
+    }
+  });
+
+  // ----- Plan & semaine type -----
+  el.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.wd) { setWeekDay(Number(t.dataset.wd), { [t.dataset.k]: t.value || null }); return toast('Semaine type modifiée · « Appliquer » pour les semaines à venir'); }
+    if (t.id === 'qDay') { setMeta('qualityDay', Number(t.value)); return toast('Jour de qualité modifié · « Appliquer » pour les semaines à venir'); }
+    if (t.id === 'baseMin' || t.id === 'baseMax') {
+      const min = Number(el.querySelector('#baseMin').value);
+      const max = Number(el.querySelector('#baseMax').value);
+      if (!(min > 0 && max >= min)) return toast('Volume invalide (ex. 30 à 40).');
+      setMeta('baseKm', { min, max });
+      return toast(`Volume de référence : ${min}-${max} km`);
+    }
+  });
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'plan-open') openPlan();
+    if (b.dataset.act === 'plan-apply') {
+      const n = resetFutureWeeks();
+      syncCoach({ force: true });
+      toast(n ? `${n} semaine${n > 1 ? 's' : ''} à venir recalculée${n > 1 ? 's' : ''} ✓` : 'C’est noté : les prochaines semaines suivront la nouvelle semaine type ✓');
     }
   });
 
@@ -291,6 +402,15 @@ export function render(el) {
       return;
     }
     if (act === 'import') el.querySelector('#importFile').click();
+    if (act === 'bk-now') {
+      b.disabled = true;
+      const r = await backupNow();
+      toast(r.error ? `Sauvegarde impossible : ${r.error}` : 'Sauvegardé sur le serveur ✓');
+      return refresh();
+    }
+    if (act === 'bk-restore') return openRestore();
+    if (act === 'home-simple') { setMeta('homeSimple', b.dataset.v === '1'); return refresh(); }
+    if (act === 'voice') { setMeta('voice', b.dataset.v === '1'); return refresh(); }
 
     // ----- Strava -----
     if (act === 'st-save') {
@@ -445,8 +565,7 @@ export function render(el) {
     if (!confirm('Remplacer toutes les données de l’appli par ce fichier ?')) return;
     try {
       await importData(JSON.parse(await file.text()));
-      toast('Sauvegarde restaurée ✓');
-      refresh();
+      afterRestore();
     } catch (err) {
       toast(`Import impossible : ${err.message}`);
     }

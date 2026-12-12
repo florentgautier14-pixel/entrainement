@@ -1,12 +1,14 @@
 // Renfo guidé : animation, compte à rebours par étape + global, bip, vibration,
 // passage automatique, écran maintenu allumé.
 import { getMeta, setMeta, addLog } from '../db.js';
-import { todayKey, fmtDuration } from '../dates.js';
-import { RENFO, buildSteps, totalDuration, blockLines } from '../data/renfo.js';
+import { todayKey, fmtDuration, mondayOf } from '../dates.js';
+import { RENFO, buildSteps, totalDuration, blockLines, repExercises } from '../data/renfo.js';
+import { lastReps, nextTarget } from '../renfo-progress.js';
 import { phaseInfo } from '../data/daily.js';
-import { completeRenfo } from '../planner.js';
+import { completeRenfo, suggestedRenfo, ensureWeek, sessionsOn } from '../planner.js';
 import { createFigure } from '../ui/figures.js';
 import { esc, haptic, toast, openSheet } from '../ui/components.js';
+import { openFeel } from '../ui/session-sheet.js';
 
 const RING_C = 2 * Math.PI * 52;
 
@@ -33,6 +35,36 @@ const sigWorkEnd = () => { beep(660, 0.15); beep(990, 0.35, 0.3, 0.18); haptic([
 const sigGo = () => { beep(990, 0.45, 0.3); haptic(400); };
 const sigTick = () => beep(880, 0.07, 0.15);
 
+// ---------- Annonces vocales (synthèse vocale du téléphone) ----------
+const voiceOn = () => getMeta('sound', true) && getMeta('voice', true) && 'speechSynthesis' in window;
+let voiceTimer = 0;
+function say(text, delay = 450) {
+  if (!voiceOn() || !text) return;
+  clearTimeout(voiceTimer);
+  voiceTimer = setTimeout(() => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'fr-FR';
+      u.rate = 1.05;
+      const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch { /* pas de voix */ }
+  }, delay);
+}
+function hush() {
+  clearTimeout(voiceTimer);
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch { /* ignore */ }
+}
+/** « Série 2/3 · côté gauche » → « série 2 sur 3, côté gauche » ; « 12-15 reps » → « 12 à 15 répétitions ». */
+const spoken = (t) => String(t || '')
+  .replace(/(\d+)\/(\d+)/g, '$1 sur $2')
+  .replace(/(\d+)\s*-\s*(\d+)/g, '$1 à $2')
+  .replace(/\breps?\b/g, 'répétitions')
+  .replace(/\s*·\s*/g, ', ')
+  .replace(/\s*—\s*/g, ', ');
+
 // ---------- Écran allumé ----------
 let wakeLock = null;
 async function lockScreen() {
@@ -55,6 +87,14 @@ function setPhase(p, paused = false) {
 
 export function render(el, letter) {
   letter = (letter || '').toUpperCase();
+  // Raccourci de l'icône « Renfo du jour » : #/renfo/jour → la séance prévue aujourd'hui.
+  if (letter === 'JOUR') {
+    const t = todayKey();
+    ensureWeek(mondayOf(t));
+    const planned = sessionsOn(t).find((s) => s.kind === 'renfo' && s.status === 'planned' && s.renfo);
+    location.replace(`#/renfo/${planned ? planned.renfo : suggestedRenfo(t)}`);
+    return;
+  }
   const def = RENFO[letter];
   if (!def) { location.hash = '#/renfo'; return; }
 
@@ -75,6 +115,17 @@ export function render(el, letter) {
   let previews = [];      // figures de l'aperçu (écran de départ)
 
   const remainAfter = (idx) => steps.slice(idx + 1).reduce((a, s) => a + s.duration, 0);
+  const lastWork = steps.map((s) => s.kind).lastIndexOf('work');
+
+  /** Annonce vocale du début de l'étape courante. */
+  function announce() {
+    const s = steps[i];
+    if (s.kind === 'rest') {
+      say(`Repos, ${s.duration} secondes.${s.nextWork ? ` Ensuite : ${s.nextWork.name}.` : ''}`);
+    } else {
+      say(`${i === lastWork ? 'Dernière série ! ' : ''}${s.name}. ${spoken(s.sub)}.${s.timed ? ` ${s.duration} secondes.` : s.target ? ` ${spoken(s.target)}.` : ''}`);
+    }
+  }
 
   // ---------- Écrans ----------
   function shell(inner) {
@@ -104,6 +155,7 @@ export function render(el, letter) {
           <div class="ex-fig"></div>
           <b>${n + 1}. ${esc(l.name)}</b>
           <span class="ex-what">${esc(l.what)}</span>
+          ${!l.timed && lastReps(l.ex) ? `<span class="ex-last">Dernière fois ${lastReps(l.ex)} · vise <b>${nextTarget(l.ex)}</b></span>` : ''}
           <small>${esc(l.cue || '')}</small>
         </div>`).join('')}
       </div>
@@ -195,6 +247,7 @@ export function render(el, letter) {
         lastTickSec = null;
         sigGo();
         paintStep();
+        announce();
       }
       return;
     }
@@ -211,9 +264,10 @@ export function render(el, letter) {
       if (ended.kind === 'work') sigWorkEnd(); else sigGo();
       lastTickSec = null;
     }
-    if (changed) paintStep();
+    if (changed) { paintStep(); announce(); }
 
     const left = Math.ceil((stepEnd - now) / 1000);
+    if (left === 10 && steps[i].duration >= 30 && left !== lastTickSec) { lastTickSec = left; say('Dix secondes', 0); }
     if (left <= 3 && left >= 1 && left !== lastTickSec) { lastTickSec = left; sigTick(); }
     paintTime(now);
   }
@@ -227,11 +281,13 @@ export function render(el, letter) {
     if (mode === 'pause') { pausedLeft = steps[i].duration * 1000; }
     if (manual && mode === 'run') { if (prevKind === 'work' && steps[i].kind === 'rest') haptic(60); else sigGo(); }
     paintStep();
+    if (mode === 'run') announce();
     paintTime(Date.now());
   }
 
   function start() {
     beep(0, 0.01, 0.0001); // débloque l'audio sur geste utilisateur
+    say('Prêt ?', 0);       // idem pour la voix
     lockScreen();
     showStage();
     mode = 'countin';
@@ -247,6 +303,7 @@ export function render(el, letter) {
     const btn = el.querySelector('#pauseBtn');
     if (mode === 'run') {
       mode = 'pause';
+      hush();
       pausedLeft = stepEnd - Date.now();
       btn.textContent = '▶ Reprendre';
       setPhase(steps[i].kind === 'rest' ? 'rest' : 'work', true);
@@ -260,6 +317,10 @@ export function render(el, letter) {
     }
   }
 
+  // Progression : répétitions de la meilleure série, pré-remplies avec la dernière fois.
+  const repEx = repExercises(letter);
+  const reps = Object.fromEntries(repEx.map((x) => [x.ex, lastReps(x.ex) || 0]));
+
   function finish(early = false) {
     mode = 'done';
     clearInterval(timer);
@@ -269,11 +330,16 @@ export function render(el, letter) {
     const works = steps.filter((s) => s.kind === 'work').length;
     const done = early ? steps.slice(0, i).filter((s) => s.kind === 'work').length : works;
     beep(784, 0.15); beep(988, 0.15, 0.25, 0.16); beep(1175, 0.4, 0.3, 0.32);
+    say(early ? 'Séance arrêtée.' : 'Séance terminée. Bravo !', 800);
     haptic([100, 60, 100, 60, 300]);
     shell(`<div class="pl-panel" style="text-align:center">
       <div style="font-size:72px">💪</div>
       <h2>${early ? 'Séance arrêtée' : `Séance ${letter} terminée !`}</h2>
       <p class="muted">${done}/${works} séries · durée ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
+      ${repEx.length ? `<div class="reps-log"><div class="grid-label">Ta meilleure série (répétitions)</div>
+        ${repEx.map((x) => `<div class="rl-row"><span>${esc(x.name.replace(' sur chaise romaine', '').replace(' suspendu', ''))}</span>
+          <div class="stepper sm"><button data-act="rep-" data-ex="${x.ex}" aria-label="Moins">−</button><span class="val" id="rep-${x.ex}">${reps[x.ex] || 0}</span><button data-act="rep+" data-ex="${x.ex}" aria-label="Plus">+</button></div></div>`).join('')}
+      </div>` : ''}
       <button class="btn primary pl-big" data-act="validate" data-real="${real}">✓ Valider la séance</button>
       <button class="btn link" data-act="leave">Fermer sans valider</button>
     </div>`);
@@ -287,6 +353,13 @@ export function render(el, letter) {
     if (!b) return;
     const act = b.dataset.act;
     if (act === 'start') return start();
+    if (act === 'rep+' || act === 'rep-') {
+      const ex = b.dataset.ex;
+      reps[ex] = Math.max(0, (reps[ex] || 0) + (act === 'rep+' ? 1 : -1));
+      el.querySelector(`#rep-${ex}`).textContent = reps[ex];
+      haptic(8);
+      return;
+    }
     if (act === 'pause') return togglePause();
     if (act === 'next') { if (mode === 'run' || mode === 'pause') goTo(i + 1, true); return; }
     if (act === 'prev') { if (mode === 'run' || mode === 'pause') goTo(i - 1, true); return; }
@@ -294,13 +367,15 @@ export function render(el, letter) {
       const on = !getMeta('sound', true);
       setMeta('sound', on);
       b.classList.toggle('off', !on);
+      if (!on) hush();
       return;
     }
     if (act === 'validate') {
-      completeRenfo(today, letter);
-      addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now() });
+      const done = completeRenfo(today, letter);
+      addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now(), reps: Object.fromEntries(Object.entries(reps).filter(([, n]) => n > 0)) });
       toast(`Renfo ${letter} validé 💪`);
       location.hash = '#/';
+      if (done) setTimeout(() => openFeel(done), 350);
       return;
     }
     if (act === 'leave') { location.hash = '#/renfo'; return; }
@@ -341,6 +416,7 @@ export function render(el, letter) {
 
   return () => {
     clearInterval(timer);
+    hush();
     setPhase(null);
     unlockScreen();
     if (fig) fig.stop();

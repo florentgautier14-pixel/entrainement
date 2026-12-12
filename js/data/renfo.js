@@ -143,7 +143,15 @@ export function blockLines(letter, opts = {}) {
     const ex = EXERCISES[b.ex];
     let what = b.time ? `${b.time} s${b.perSide ? ' par côté' : ''}` : b.reps;
     if (b.ex === 'tractions' && opts.pullTarget) what = b.reps === 'max' ? `max (${opts.pullTarget})` : opts.pullTarget;
-    return { name: ex.name, what: b.sets ? `${b.sets} × ${what}` : what, fig: ex.fig, cue: ex.cue };
+    return { ex: b.ex, timed: !!b.time, name: ex.name, what: b.sets ? `${b.sets} × ${what}` : what, fig: ex.fig, cue: ex.cue };
   };
   return (s.blocks || s.circuit.items).map(fmt);
+}
+
+/** Exercices en répétitions d'une séance (ceux dont on suit la progression). */
+export function repExercises(letter) {
+  const s = RENFO[letter];
+  const items = s.blocks || s.circuit.items;
+  const seen = new Set();
+  return items.filter((b) => !b.time && !seen.has(b.ex) && seen.add(b.ex)).map((b) => ({ ex: b.ex, name: EXERCISES[b.ex].name, reps: b.reps }));
 }

@@ -6,6 +6,7 @@ import { isConnected, getStrava } from '../strava/auth.js';
 import { sync, isSyncing } from '../strava/sync.js';
 import { parseTime } from '../strava/api.js';
 import { esc, refresh, toast, openSheet } from '../ui/components.js';
+import { reference, paceTable, predictions, fmtPace, splitTime } from '../paces.js';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const year = new Date().getFullYear();
@@ -95,6 +96,31 @@ function segmentsCard(segs) {
   }).join('');
 }
 
+/** Tes allures, calculées depuis ta meilleure course des 12 derniers mois. */
+function pacesCard() {
+  const ref = reference();
+  if (!ref) {
+    return `<div class="card"><p class="muted" style="margin:0">Aucune course de 5 km ou plus depuis un an. Saisis un record récent (avec sa date) dans la carte ci-dessus pour calculer tes allures.</p></div>`;
+  }
+  const SPLITS = { T: 1000, '10': 1000, I: 400, R: 200 };
+  const rows = paceTable(ref.vdot).map((p) => {
+    const val = p.pace ? fmtPace(p.pace) : `${fmtPace(p.from)}-${fmtPace(p.to)}`;
+    const split = p.pace && SPLITS[p.key] ? ` · ${SPLITS[p.key]} m en ${splitTime(p.pace, SPLITS[p.key])}` : '';
+    return `<div class="pace-row pace-${p.key === '10' ? 'X' : p.key}">
+      <span class="pace-l">${p.label}</span>
+      <span class="pace-v">${val}<small>/km</small></span>
+      <span class="pace-u">${esc(p.use)}${split}</span>
+    </div>`;
+  }).join('');
+  const preds = predictions(ref.vdot).map((p) => `<div><small>${p.label}</small><b>${fmtDuration(p.t)}</b><small>${fmtPace(p.pace)}/km</small></div>`).join('');
+  return `<div class="card paces">
+    <p class="pace-ref">D'après ton <b>${ref.label} en ${fmtDuration(ref.t)}</b> du ${fmtDate(ref.date)}</p>
+    ${rows}
+    <div class="pace-pred-h">Temps équivalents <small>(estimation, à entraînement adapté)</small></div>
+    <div class="pace-pred">${preds}</div>
+  </div>`;
+}
+
 function openPrEditor(rec) {
   const m = rec.manual;
   const html = `
@@ -132,6 +158,8 @@ export function render(el) {
     ${syncCard()}
     <h2 class="section-title">Records (PR)</h2>
     ${recordsCard(recs)}
+    <h2 class="section-title">Tes allures</h2>
+    ${pacesCard()}
     <h2 class="section-title">Top 3 ${year}</h2>
     ${top3Card(recs)}
     <h2 class="section-title">Segments / KOM</h2>

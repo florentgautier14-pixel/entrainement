@@ -33,8 +33,9 @@ Au prochain lancement, l'appli propose « Nouvelle version installée → Rechar
 
 ## Sauvegarde
 
-Réglages (⚙️ sur l'accueil) → **Exporter** : fichier JSON avec tout l'historique.
-**Importer** pour restaurer (ou passer sur un nouveau téléphone).
+- **Automatique** (v4.5, si le serveur est relié) : copie envoyée au serveur Cloudflare deux fois par jour au plus,
+  30 jours d'historique. Réglages → Sauvegarde → **Restaurer depuis le serveur…**
+- **Fichier** : Réglages → **Exporter** (JSON, sans clés ni jetons), **Importer** pour restaurer.
 
 ## Structure
 

@@ -36,7 +36,7 @@ export function distanceKey(e) {
 }
 
 /** Tous les best efforts, regroupés par distance. */
-function effortsByDistance() {
+export function effortsByDistance() {
   const map = new Map(DISTANCES.map((d) => [d.key, []]));
   for (const a of state.activities.values()) {
     for (const e of a.bestEfforts || []) {
