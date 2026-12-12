@@ -6,6 +6,7 @@ import { isHealthConnected, getIntervals, syncHealth, isHealthSyncing } from '..
 import { chart, attachTooltips } from '../ui/chart.js';
 import { esc, refresh, toast } from '../ui/components.js';
 import { ago } from './perfs.js';
+import { loadStatus, weeklyLoads, readiness } from '../readiness.js';
 import { bedtimeFor, methodText, TARGET_SCORE, FALL_ASLEEP_MIN, recentNights } from '../health/sleep.js';
 
 const PERIODS = [[28, '4 sem.'], [182, '6 mois'], [365, '1 an']];
@@ -85,6 +86,35 @@ export function render(el) {
     </div>`;
   }
 
+  /** Charge d'entraînement (effort relatif Strava) : 12 dernières semaines + ratio aigu / chronique. */
+  function loadCard(day) {
+    const st = loadStatus(day);
+    const pts = weeklyLoads(day, 12);
+    if (!pts.some((p) => p.v)) return '';
+    const c = chart({ points: pts, from: pts[0].date, to: day, color: 'var(--flame)', bars: true, step: 7, fmt: (v) => String(Math.round(v)), height: 110 });
+    if (c.data) registry.push(c.data);
+    const r = st.ratio;
+    const cls = r == null ? '' : r > 1.5 ? 'bad' : r > 1.3 ? 'warn' : r < 0.8 ? '' : 'good';
+    const txt = r == null ? '—' : `×${r.toFixed(2).replace('.', ',')}`;
+    return `<h2 class="section-title">Charge d'entraînement</h2>
+    <div class="card metric">
+      <div class="mt-vals">
+        <div><small>7 derniers jours</small><b>${st.acute}</b></div>
+        <div><small>Moy. 4 sem. préc.</small><b>${st.chronic}</b></div>
+        <div><small>Ratio</small><b class="trend ${cls}">${txt}</b></div>
+      </div>
+      ${c.html}
+      <p class="mt-note">Effort relatif Strava par semaine (course, vélo, HIIT). Ratio idéal entre 0,8 et 1,3 ; au-delà de 1,5 le risque de blessure augmente.</p>
+    </div>`;
+  }
+
+  function readyCard(day) {
+    const r = readiness(day);
+    if (r.level === 'unknown') return '';
+    return `<div class="card ready-card ${r.level}"><b>${r.icon} ${r.label}</b><span>${esc(r.advice)}</span>
+      <div class="ready-list">${r.reasons.map((x) => `<div class="rl ${x.level}"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('')}</div></div>`;
+  }
+
   const body = SECTIONS.map((sec) => `
     <h2 class="section-title">${sec.title}</h2>
     ${sec.keys.map((k) => metricCard(k, today, registry)).join('')}`).join('');
@@ -97,9 +127,11 @@ export function render(el) {
     </div>
     ${connected ? '' : `<a class="card connect-card" href="#/reglages"><div class="sess-ico">⌚</div><div class="sess-main"><b>Connecte Intervals.icu</b><div class="sess-detail">Pour récupérer sommeil, VFC, FC repos, pas, étages et VO2max de ta montre Garmin.</div></div></a>`}
     ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
+    ${readyCard(today)}
     ${connected ? bedtimeCard(today) : ''}
     <div class="seg run" style="margin:4px 0 0">${PERIODS.map(([d, l]) => `<button data-act="period" data-v="${d}" class="${period === d ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${body}
+    ${loadCard(today)}
     <p class="hint">Touche un graphique pour lire une valeur.</p>
   `;
 

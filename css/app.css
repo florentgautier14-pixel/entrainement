@@ -959,3 +959,27 @@ textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: v
 select { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font: inherit; }
 .wk2-gl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .wk2-gl .phase-chip { float: none; font-size: 11px; padding: 1px 7px; }
+
+/* ---------- Feu du jour, charge, ressenti (v5.1) ---------- */
+.ready-pill { float: right; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; line-height: 1.6; }
+.ready-pill.green { background: var(--done-bg); color: var(--done); }
+.ready-pill.orange { background: var(--flame-bg); color: var(--flame); }
+.ready-pill.red { background: rgba(255, 107, 107, .15); color: var(--danger); }
+.ready-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.rl { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); border-left: 3px solid var(--c); }
+.rl.green { --c: var(--done); } .rl.orange { --c: var(--flame); } .rl.red { --c: var(--danger); }
+.ready-card { display: flex; flex-direction: column; gap: 2px; border-left: 4px solid var(--c); }
+.ready-card.green { --c: var(--done); } .ready-card.orange { --c: var(--flame); } .ready-card.red { --c: var(--danger); }
+.ready-card > span { font-size: 13px; color: var(--muted); }
+.trend.warn { color: var(--flame); }
+.tr-chip.feel { background: var(--flame-bg); color: var(--flame); }
+.rpe { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0 4px; }
+.rpe button { padding: 10px 0; border-radius: 9px; font-weight: 800; background: var(--surface-2); }
+.rpe button.on { color: #111; }
+.rpe .r1.on, .rpe .r2.on, .rpe .r3.on { background: var(--done); }
+.rpe .r4.on, .rpe .r5.on, .rpe .r6.on { background: #ffd166; }
+.rpe .r7.on, .rpe .r8.on { background: var(--flame); }
+.rpe .r9.on, .rpe .r10.on { background: var(--danger); }
+.rpe-l { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; }
+.chips.pain { flex-wrap: wrap; }
+.chips.pain button.on { background: var(--flame); color: #3a1d00; }

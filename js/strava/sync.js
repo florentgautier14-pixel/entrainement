@@ -7,10 +7,11 @@
 import { state, getMeta, setMeta, saveActivities, clearActivities } from '../db.js';
 import { api, parseTime, RateLimitError } from './api.js';
 import { getStrava, saveStrava, isConnected } from './auth.js';
-import { ensureWeek, sessionsOn, linkActivity, addFromStrava } from '../planner.js';
+import { ensureWeek, sessionsOn, linkActivity, addFromStrava, linkRenfo } from '../planner.js';
 import { mondayOf } from '../dates.js';
 
 export const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
+export const HIIT_TYPES = new Set(['HighIntensityIntervalTraining', 'Crossfit', 'WeightTraining', 'Workout']);
 const DETAIL_BUDGET = 75;
 const SEGMENT_BUDGET = 15;
 const SEGMENT_TTL = 7 * 24 * 3600 * 1000;
@@ -53,6 +54,8 @@ function compact(a) {
     moving: a.moving_time,
     elapsed: a.elapsed_time,
     elev: a.total_elevation_gain,
+    effort: a.suffer_score ?? null,   // « effort relatif » Strava (charge d'entraînement)
+    hr: a.average_heartrate ?? null,
   };
 }
 
@@ -60,7 +63,8 @@ const defaultStart = () => Math.floor(new Date(new Date().getFullYear() - 1, 0, 
 
 async function fetchActivities(report, onProgress) {
   const s = getStrava();
-  const after = s.cursor && state.activities.size ? s.cursor : defaultStart();
+  // v5.1 : on relit une fois tout l'historique pour récupérer l'effort relatif (charge).
+  const after = s.cursor && state.activities.size && s.effortV ? s.cursor : defaultStart();
   let page = 1;
   let maxEpoch = 0;
   for (;;) {
@@ -77,6 +81,7 @@ async function fetchActivities(report, onProgress) {
     if (list.length < 100) break;
     page++;
   }
+  if (!s.effortV) saveStrava({ effortV: 1 });
 }
 
 /** Coche les séances de course correspondant aux sorties Strava (depuis le début du suivi). */
@@ -97,6 +102,15 @@ export function applyToPlan() {
     if (target) linkActivity(target.id, a);
     else addFromStrava(a);
     n++;
+  }
+
+  // HIIT Strava = renfo de l'appli (A à E) : coche le renfo du jour.
+  const hiit = [...state.activities.values()]
+    .filter((a) => HIIT_TYPES.has(a.sport) && a.date >= start && (a.moving || 0) >= 300 && !linked.has(a.id) && !ignored.has(a.id))
+    .sort((a, b) => a.epoch - b.epoch);
+  for (const a of hiit) {
+    ensureWeek(mondayOf(a.date));
+    if (linkRenfo(a)) n++;
   }
   return n;
 }

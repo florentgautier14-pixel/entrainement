@@ -60,9 +60,15 @@
 - [x] Panneau « Mon plan » : objectif, prédiction, phase en cours, semaines jusqu'à la course.
 - [x] Le coach Claude reçoit l'objectif, les phases et les séances prévues.
 
+## Fait en v5.1 (audit, étape 3)
+
+- [x] Feu du jour (🟢 🟠 🔴) sur l'accueil et l'écran Forme : VFC, sommeil, FC de repos, charge, douleurs et ressentis. En orange / rouge, la séance de qualité du jour peut être remplacée par un footing en un toucher (réversible).
+- [x] Charge d'entraînement (effort relatif Strava, toutes activités) : 12 semaines + ratio 7 j / 4 semaines sur l'écran Forme.
+- [x] Ressenti après chaque séance (effort 1-10 + douleur éventuelle), demandé après la coche ou le renfo guidé, « Ressenti ? » sinon. Envoyé au coach ; une douleur qui revient passe le feu au rouge.
+- [x] HIIT Strava = renfo : une activité HIIT de 5 min ou plus coche le renfo du jour (ou en crée un).
+
 ## Prochaines étapes (audit)
 
-- v5.1 : feu tricolore du jour, charge d'entraînement, ressenti après séance, HIIT Strava = renfo coché tout seul.
 - Ensuite : progression du renfo, discussion avec le coach, séance sur la montre, trophées, partage.
 
 ## À décider

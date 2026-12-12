@@ -44,6 +44,7 @@ export async function analyseActivity(env, { activity, recent, wellness, ctx }) 
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
 Plan (objectif, phases, séances de qualité) : ${fmt(ctx.plan || {})}
+Feu du jour et charge (calculés dans l'appli) : ${fmt({ feu: ctx.feu_du_jour, charge: ctx.charge })}
 Séance prévue ce jour-là dans l'appli : ${fmt((ctx.sessions || []).filter((s) => s.date === activity.date.slice(0, 10)))}
 Records actuels : ${fmt(ctx.records || {})}
 Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
@@ -67,11 +68,12 @@ export async function weeklyReview(env, { weeks, activities, wellnessWeeks, ctx 
 Profil : ${ctx.athleteNote || 'non renseigné'}
 Programme (semaine type) : ${fmt(ctx.program || {})}
 Plan (objectif de course, phase de chaque semaine, km visés, séance de qualité) : ${fmt(ctx.plan || {})}
+Charge d'entraînement (effort relatif Strava, 7 j vs moyenne 4 sem.) : ${fmt(ctx.charge || {})}
 Objectif de volume cette semaine : ${fmt(ctx.kmTarget || {})} km de course
 Records : ${fmt(ctx.records || {})}
 Allures personnelles (calculées dans l'appli) : ${fmt(ctx.allures || {})}
 Routine quotidienne pompes + tractions : ${fmt(ctx.routine || {})}
-Séances de l'appli (8 semaines, prévu / fait / annulé, renfo compris) : ${fmt(ctx.sessionsByWeek || [])}
+Séances de l'appli (8 semaines, prévu / fait / annulé, renfo compris, avec ressenti 1-10 et douleurs notées) : ${fmt(ctx.sessionsByWeek || [])}
 
 SYNTHÈSE PAR SEMAINE (Strava) : ${fmt(weeks)}
 DÉTAIL DES ACTIVITÉS (8 semaines) : ${fmt(activities)}

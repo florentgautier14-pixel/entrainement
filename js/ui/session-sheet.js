@@ -1,7 +1,7 @@
 // Actions sur une séance : faite, décaler, annuler, km, ajout.
 import {
   markDone, markPlanned, cancelSession, restoreSession, moveSession, setKm, deleteSession,
-  ensureWeek, addRun, addSundayLike, addRenfo, suggestedRenfo,
+  ensureWeek, addRun, addSundayLike, addRenfo, suggestedRenfo, setFeel, getSession,
 } from '../planner.js';
 import { SUNDAY_VARIANTS } from '../data/program.js';
 import { LETTERS } from '../data/renfo.js';
@@ -17,6 +17,7 @@ export function openActions(s) {
   if (s.status === 'done') o.push(opt('undone', '↺', 'Marquer comme non faite'));
   if (s.kind === 'renfo' && s.status !== 'cancelled') o.push(opt('guide', '▶', 'Lancer en mode guidé'));
   if (s.kind === 'run' && s.status === 'done') o.push(opt('km', '📏', 'Modifier les km'));
+  if (s.status === 'done') o.push(opt('feel', '🥵', s.rpe ? `Ressenti : ${s.rpe}/10${s.pain ? ` · douleur ${s.pain}` : ''}` : 'Noter le ressenti'));
   if (s.status !== 'cancelled') o.push(opt('move', '📅', 'Décaler à un autre jour…'));
   if (s.status === 'cancelled') o.push(opt('restore', '↩', 'Rétablir la séance'));
   else o.push(opt('cancel', '✕', 'Annuler la séance', 'danger'));
@@ -29,6 +30,7 @@ export function openActions(s) {
     else if (a === 'undone') { markPlanned(s.id); refresh(); }
     else if (a === 'guide') location.hash = `#/renfo/${s.renfo}`;
     else if (a === 'km') openKm(s, false);
+    else if (a === 'feel') openFeel(s);
     else if (a === 'move') openMove(s);
     else if (a === 'cancel') cancelFlow(s);
     else if (a === 'restore') { restoreSession(s.id); refresh(); }
@@ -47,6 +49,37 @@ export function doneFlow(s) {
   markDone(s.id);
   refresh();
   toast('Bravo, séance faite 💪', { action: 'Annuler', onAction: () => { markPlanned(s.id); refresh(); } });
+  openFeel(getSession(s.id));
+}
+
+export const PAIN_ZONES = ['mollet', 'genou', "tendon d'Achille", 'pied', 'hanche', 'ischio', 'dos', 'épaule'];
+const RPE_LABEL = { 1: 'Très facile', 3: 'Facile', 5: 'Moyen', 7: 'Dur', 9: 'Très dur', 10: 'Maximal' };
+
+/** Ressenti après une séance : effort perçu 1-10 + douleur éventuelle (pour le coach et le feu du jour). */
+export function openFeel(s) {
+  if (!s) return;
+  let rpe = s.rpe || null;
+  let pain = s.pain || null;
+  const html = () => `<h3>Comment c'était ?</h3>
+    <div class="sub">${esc(s.title)} · effort ressenti de 1 (très facile) à 10 (maximal)</div>
+    <div class="rpe">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button data-a="rpe" data-v="${n}" class="r${n} ${n === rpe ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="rpe-l">${rpe ? `${rpe}/10 · ${RPE_LABEL[Object.keys(RPE_LABEL).map(Number).filter((k) => k <= rpe).pop()]}` : '&nbsp;'}</div>
+    <div class="grid-label">Une douleur ?</div>
+    <div class="chips pain">${['aucune', ...PAIN_ZONES].map((z) => `<button data-a="pain" data-v="${esc(z)}" class="${(pain || 'aucune') === z ? 'on' : ''}">${esc(z)}</button>`).join('')}</div>
+    <div class="actions"><button class="btn" data-a="skip">Plus tard</button><button class="btn primary" data-a="ok" ${rpe ? '' : 'disabled'}>✓ Enregistrer</button></div>`;
+  openSheet(html(), (a, el, sh) => {
+    if (a === 'rpe') rpe = Number(el.dataset.v);
+    else if (a === 'pain') pain = el.dataset.v === 'aucune' ? null : el.dataset.v;
+    else if (a === 'skip') return sh.close();
+    else if (a === 'ok') {
+      sh.close();
+      setFeel(s.id, { rpe, pain });
+      refresh();
+      return toast(pain ? `Noté : ${rpe}/10, douleur ${pain}. Le coach en tiendra compte.` : `Ressenti noté : ${rpe}/10`);
+    }
+    haptic(8);
+    sh.set(html());
+  });
 }
 
 export function cancelFlow(s) {
@@ -77,6 +110,8 @@ export function openKm(s, marking) {
       if (marking) {
         markDone(s.id, { km });
         toast(`Séance faite · ${fmtKm(km)} km`, { action: 'Annuler', onAction: () => { markPlanned(s.id); refresh(); } });
+        refresh();
+        return openFeel(getSession(s.id));
       } else {
         setKm(s.id, km);
       }

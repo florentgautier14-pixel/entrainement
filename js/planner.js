@@ -129,6 +129,39 @@ export function linkActivity(id, a) {
   });
 }
 
+/**
+ * Activité HIIT Strava (= renfo A à E) : coche le renfo prévu ce jour-là, ou en crée un « fait ».
+ * Si un renfo est déjà fait ce jour-là (lecteur guidé), on lui rattache simplement l'activité.
+ * Renvoie true si une séance a été cochée ou créée.
+ */
+export function linkRenfo(a) {
+  const ss = sessionsOn(a.date).filter((s) => s.kind === 'renfo' && s.status !== 'cancelled' && !s.stravaId);
+  const done = ss.find((s) => s.status === 'done');
+  if (done) { update(done.id, { stravaId: a.id, stravaName: a.name }); return false; }
+  const planned = ss.find((s) => s.status === 'planned');
+  if (planned) { update(planned.id, { status: 'done', doneAt: Date.now(), stravaId: a.id, stravaName: a.name }); return true; }
+  const s = makeRenfo(a.date, suggestedRenfo(a.date), 'strava');
+  Object.assign(s, { status: 'done', doneAt: Date.now(), stravaId: a.id, stravaName: a.name });
+  saveSession(s);
+  return true;
+}
+
+/** Feu orange / rouge : la séance de qualité du jour devient un footing facile (réversible). */
+export function easeSession(id) {
+  const s = state.sessions.get(id);
+  if (!s || !s.quality) return null;
+  return update(id, { quality: false, eased: { title: s.title, detail: s.detail, km: s.km, code: s.code }, title: 'Footing EF (allégé)', detail: `Footing facile 40 min, à la place de : ${s.title}`, km: 8, code: null });
+}
+
+export function restoreQuality(id) {
+  const s = state.sessions.get(id);
+  if (!s || !s.eased) return null;
+  return update(id, { quality: true, ...s.eased, eased: null });
+}
+
+/** Ressenti après une séance : effort perçu (1-10) et douleur éventuelle. */
+export const setFeel = (id, { rpe, pain }) => update(id, { rpe, pain: pain || null });
+
 /** Crée une séance « faite » à partir d'une sortie Strava non prévue au planning. */
 export function addFromStrava(a) {
   const s = makeRun(a.date, { title: a.name || 'Sortie', detail: 'Ajoutée depuis Strava', km: round1(a.km) }, 'strava');

@@ -44,7 +44,7 @@ async function autoSync(force = false) {
   if (!p) return;
   autoRefresh();
   const r = await p;
-  if (r.matched) toast(`🏃 ${r.matched} sortie${r.matched > 1 ? 's' : ''} Strava cochée${r.matched > 1 ? 's' : ''} ✓`);
+  if (r.matched) toast(`✓ ${r.matched} séance${r.matched > 1 ? 's' : ''} Strava cochée${r.matched > 1 ? 's' : ''}`);
   else if (r.error && (force || !r.rateLimited)) toast(r.error);
   autoRefresh();
 }

@@ -1,14 +1,15 @@
 // Accueil : tout l'essentiel du jour sur un seul écran, sans défiler.
 import { getMeta, setMeta } from '../db.js';
 import { todayKey, mondayOf, weekKeys, addDays, weekday, fmtShort, fmtKm, JOURS } from '../dates.js';
-import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession, setVariant } from '../planner.js';
+import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession, setVariant, easeSession, restoreQuality } from '../planner.js';
+import { readiness } from '../readiness.js';
 import { SUNDAY_VARIANTS, SLOT_LABEL } from '../data/program.js';
 import { weekTarget } from '../plan.js';
 import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
 import { esc, refresh, haptic, toast, openSheet, ICON_GEAR } from '../ui/components.js';
-import { doneFlow, openActions, openAdd } from '../ui/session-sheet.js';
+import { doneFlow, openActions, openAdd, openFeel } from '../ui/session-sheet.js';
 import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
 import { unreadInsights } from '../server.js';
@@ -35,7 +36,9 @@ function sessionRow(s) {
   if (s.kind === 'renfo') meta.push(s.detail.split('·').pop().trim());
   if (s.optional && s.status === 'planned') meta.push('facultatif');
   if (s.status === 'cancelled') meta.push('annulée');
+  if (s.status === 'done' && s.rpe) meta.push(`${s.rpe}/10${s.pain ? ' 🩹' : ''}`);
 
+  const feelChip = s.status === 'done' && !s.rpe ? '<button class="tr-chip feel" data-act="feel">Ressenti ?</button>' : '';
   const chip = s.variant && s.status === 'planned'
     ? `<button class="tr-chip" data-act="variant" aria-label="Changer solo / groupe">${SUNDAY_VARIANTS[s.variant].label} ⇄</button>`
     : '';
@@ -51,7 +54,7 @@ function sessionRow(s) {
     <span class="tr-ico">${isRun ? '🏃' : '💪'}</span>
     <div class="tr-main" data-act="menu">
       <div class="tr-title">${esc(s.title)}</div>
-      <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}</div>
+      <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}${feelChip}</div>
       ${s.quality && s.status === 'planned' ? `<div class="tr-q">${esc(s.detail)}</div>` : ''}
     </div>
     ${right}
@@ -68,6 +71,31 @@ function todayCard(today, sessions) {
     </div></div>`;
   }
   return `<div class="card today">${sessions.map(sessionRow).join('')}</div>`;
+}
+
+// ---------- Feu du jour ----------
+
+function readyPill(today) {
+  const r = readiness(today);
+  if (r.level === 'unknown') return '';
+  return `<button class="ready-pill ${r.level}" data-act="ready">${r.icon} ${r.label}</button>`;
+}
+
+function openReady(today) {
+  const r = readiness(today);
+  const q = sessionsOn(today).find((s) => s.kind === 'run' && s.status === 'planned' && (s.quality || s.eased));
+  const html = `<h3>${r.icon} ${r.label}</h3>
+    <div class="sub">${esc(r.advice || '')}</div>
+    <div class="ready-list">${r.reasons.map((x) => `<div class="rl ${x.level}"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('') || '<p class="muted">Pas assez de données pour l’instant.</p>'}</div>
+    ${q && q.quality && r.level !== 'green' ? `<button class="btn primary full" data-a="ease">Remplacer « ${esc(q.title)} » par un footing</button>` : ''}
+    ${q && q.eased ? `<button class="btn full" data-a="unease">↩ Remettre « ${esc(q.eased.title)} »</button>` : ''}
+    <p class="hint">Basé sur ta VFC, ton sommeil, ta FC de repos (Garmin), ta charge d'entraînement (Strava) et tes ressentis. Un repère, pas un ordre : écoute aussi tes sensations.</p>`;
+  openSheet(html, (a, _el, sh) => {
+    sh.close();
+    if (a === 'ease') { easeSession(q.id); toast('Séance allégée : footing facile aujourd’hui', { action: 'Annuler', onAction: () => { restoreQuality(q.id); refresh(); } }); }
+    if (a === 'unease') restoreQuality(q.id);
+    refresh();
+  });
 }
 
 // ---------- Routine : anneau des 7 derniers jours + pompes + tractions ----------
@@ -290,7 +318,7 @@ export function render(el) {
       </div>
     </header>
     ${connectCard()}
-    <h2 class="section-title">Aujourd'hui</h2>
+    <h2 class="section-title">Aujourd'hui ${readyPill(today)}</h2>
     ${todayCard(today, sessions)}
     <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails ›</a></h2>
     ${summaryCard(today)}
@@ -335,6 +363,8 @@ export function render(el) {
       case 'variant': setVariant(s.id, s.variant === 'solo' ? 'groupe' : 'solo'); haptic(10); return refresh();
       case 'add': return openAdd(today);
       case 'plan': e.preventDefault(); return openPlan();
+      case 'ready': return openReady(today);
+      case 'feel': return s && openFeel(s);
       case 'wx': return openWeather(btn.dataset.day);
       case 'nw-day': return openDay(btn.dataset.day);
       case 'next-week': setWeek(addDays(mondayOf(today), 7)); location.hash = '#/semaine'; return;

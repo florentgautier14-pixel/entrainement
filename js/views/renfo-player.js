@@ -7,6 +7,7 @@ import { phaseInfo } from '../data/daily.js';
 import { completeRenfo, suggestedRenfo, ensureWeek, sessionsOn } from '../planner.js';
 import { createFigure } from '../ui/figures.js';
 import { esc, haptic, toast, openSheet } from '../ui/components.js';
+import { openFeel } from '../ui/session-sheet.js';
 
 const RING_C = 2 * Math.PI * 52;
 
@@ -353,10 +354,11 @@ export function render(el, letter) {
       return;
     }
     if (act === 'validate') {
-      completeRenfo(today, letter);
+      const done = completeRenfo(today, letter);
       addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now() });
       toast(`Renfo ${letter} validé 💪`);
       location.hash = '#/';
+      if (done) setTimeout(() => openFeel(done), 350);
       return;
     }
     if (act === 'leave') { location.hash = '#/renfo'; return; }
