@@ -1,12 +1,13 @@
 // Actions sur une séance : faite, décaler, annuler, km, ajout.
 import {
   markDone, markPlanned, cancelSession, restoreSession, moveSession, setKm, deleteSession,
-  ensureWeek, addRun, addSundayLike, addRenfo, suggestedRenfo, setFeel, getSession,
+  ensureWeek, addRun, addSundayLike, addRenfo, suggestedRenfo, setFeel, getSession, markWatch,
 } from '../planner.js';
 import { SUNDAY_VARIANTS } from '../data/program.js';
 import { LETTERS } from '../data/renfo.js';
 import { JOURS, fromKey, weekday, weekKeys, mondayOf, addDays, todayKey, fmtShort, fmtWeekRange, fmtKm } from '../dates.js';
 import { openSheet, toast, refresh, esc, haptic } from './components.js';
+import { canSendToWatch, sendToWatch } from '../health/watch.js';
 
 const opt = (a, icon, label, cls = '') => `<button class="opt ${cls}" data-a="${a}"><span class="oi">${icon}</span>${label}</button>`;
 
@@ -16,6 +17,7 @@ export function openActions(s) {
   if (s.status === 'planned') o.push(opt('done', '✓', 'Marquer comme faite'));
   if (s.status === 'done') o.push(opt('undone', '↺', 'Marquer comme non faite'));
   if (s.kind === 'renfo' && s.status !== 'cancelled') o.push(opt('guide', '▶', 'Lancer en mode guidé'));
+  if (s.status === 'planned' && canSendToWatch(s)) o.push(opt('watch', '⌚', s.watchAt ? 'Renvoyer sur ma montre (déjà envoyée)' : 'Envoyer sur ma montre'));
   if (s.kind === 'run' && s.status === 'done') o.push(opt('km', '📏', 'Modifier les km'));
   if (s.status === 'done') o.push(opt('feel', '🥵', s.rpe ? `Ressenti : ${s.rpe}/10${s.pain ? ` · douleur ${s.pain}` : ''}` : 'Noter le ressenti'));
   if (s.status !== 'cancelled') o.push(opt('move', '📅', 'Décaler à un autre jour…'));
@@ -31,6 +33,14 @@ export function openActions(s) {
     else if (a === 'guide') location.hash = `#/renfo/${s.renfo}`;
     else if (a === 'km') openKm(s, false);
     else if (a === 'feel') openFeel(s);
+    else if (a === 'watch') {
+      toast('Envoi vers Intervals.icu…');
+      sendToWatch(s).then(() => {
+        markWatch(s.id);
+        toast('Séance envoyée ✓ Elle arrive sur ta montre à la prochaine synchro Garmin.', { ms: 7000 });
+        refresh();
+      }).catch((e) => toast(e.message, { ms: 7000 }));
+    }
     else if (a === 'move') openMove(s);
     else if (a === 'cancel') cancelFlow(s);
     else if (a === 'restore') { restoreSession(s.id); refresh(); }

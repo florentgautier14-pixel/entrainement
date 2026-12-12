@@ -73,6 +73,27 @@ function todayCard(today, sessions) {
   return `<div class="card today">${sessions.map(sessionRow).join('')}</div>`;
 }
 
+// ---------- Accueil simplifié (v5.3) : l'essentiel en grand, le reste replié ----------
+
+let moreOpen = false;
+
+function simpleBody(today, sessions) {
+  const r = readiness(today);
+  return `<h2 class="section-title">Aujourd'hui</h2>
+    ${todayCard(today, sessions)}
+    ${r.level === 'unknown' ? '' : `<button class="card ready-card big ${r.level}" data-act="ready"><b>${r.icon} ${r.label}</b><span>${esc(r.advice)}</span></button>`}
+    <h2 class="section-title">Routine du jour</h2>
+    ${routineCard(today)}
+    <details class="home-more" ${moreOpen ? 'open' : ''}>
+      <summary>Forme, semaine et météo</summary>
+      <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails ›</a></h2>
+      ${summaryCard(today)}
+      <h2 class="section-title">Cette semaine</h2>
+      ${weekCard(today)}
+      ${nextWeekCard(today)}
+    </details>`;
+}
+
 // ---------- Feu du jour ----------
 
 function readyPill(today) {
@@ -308,7 +329,8 @@ export function render(el) {
   const sessions = sessionsOn(today);
   const { count } = currentStreak(today);
 
-  el.innerHTML = `<div class="home">
+  const simple = getMeta('homeSimple', false);
+  el.innerHTML = `<div class="home ${simple ? 'simple' : ''}">
     <header class="topbar">
       <div class="date">${fmtShort(today)}</div>
       <div class="top-right">
@@ -318,6 +340,7 @@ export function render(el) {
       </div>
     </header>
     ${connectCard()}
+    ${simple ? simpleBody(today, sessions) : `
     <h2 class="section-title">Aujourd'hui ${readyPill(today)}</h2>
     ${todayCard(today, sessions)}
     <h2 class="section-title">Forme <a class="sec-link" href="#/forme">Détails ›</a></h2>
@@ -326,11 +349,17 @@ export function render(el) {
     ${routineCard(today)}
     <h2 class="section-title sec-tall">Cette semaine</h2>
     ${weekCard(today)}
-    ${nextWeekCard(today)}
+    ${nextWeekCard(today)}`}
   </div>`;
+
+  if (simple) {
+    const det = el.querySelector('.home-more');
+    if (det) det.addEventListener('toggle', () => { moreOpen = det.open; });
+  }
 
   // Filet de sécurité : si l'accueil dépasse l'écran, on resserre d'un ou deux crans.
   const fit = () => {
+    if (simple) return; // accueil simplifié : on peut défiler, pas de resserrage
     const home = el.querySelector('.home');
     const tab = document.querySelector('.tabbar');
     if (!home || !tab) return;

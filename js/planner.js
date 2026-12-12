@@ -26,7 +26,7 @@ export function makeSunday(date, variant, source = 'template') {
 
 /** Séance de qualité (fractionné, seuil, allure spécifique…) ou course objectif. */
 export function makeQuality(date, q, source = 'template') {
-  return base(date, { kind: 'run', quality: true, code: q.code, slot: RUN_SLOT, title: q.title, detail: q.detail, km: q.km, optional: false, source });
+  return base(date, { kind: 'run', quality: true, code: q.code, struct: q.s || null, slot: RUN_SLOT, title: q.title, detail: q.detail, km: q.km, optional: false, source });
 }
 
 export function renfoDetail(letter) {
@@ -150,7 +150,7 @@ export function linkRenfo(a) {
 export function easeSession(id) {
   const s = state.sessions.get(id);
   if (!s || !s.quality) return null;
-  return update(id, { quality: false, eased: { title: s.title, detail: s.detail, km: s.km, code: s.code }, title: 'Footing EF (allégé)', detail: `Footing facile 40 min, à la place de : ${s.title}`, km: 8, code: null });
+  return update(id, { quality: false, eased: { title: s.title, detail: s.detail, km: s.km, code: s.code, struct: s.struct }, title: 'Footing EF (allégé)', detail: `Footing facile 40 min, à la place de : ${s.title}`, km: 8, code: null, struct: null });
 }
 
 export function restoreQuality(id) {
@@ -158,6 +158,8 @@ export function restoreQuality(id) {
   if (!s || !s.eased) return null;
   return update(id, { quality: true, ...s.eased, eased: null });
 }
+
+export const markWatch = (id) => update(id, { watchAt: Date.now() });
 
 /** Ressenti après une séance : effort perçu (1-10) et douleur éventuelle. */
 export const setFeel = (id, { rpe, pain }) => update(id, { rpe, pain: pain || null });

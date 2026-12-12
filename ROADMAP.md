@@ -75,9 +75,14 @@
 - [x] « Partager ma semaine » (écran Semaine) : image prête pour WhatsApp.
 - [x] Test automatique (GitHub Actions « Tester l'appli ») : chaque écran est ouvert dans Chromium avant toute mise en ligne.
 
+## Fait en v5.3
+
+- [x] Séance de qualité envoyée sur la montre : menu de la séance → « Envoyer sur ma montre » (calendrier Intervals.icu → Garmin Connect, si « Upload planned workouts » est coché côté Intervals.icu). À vérifier en vrai : les allures cibles arrivent-elles sur la montre ?
+- [x] Accueil simplifié (réglage) : séance du jour et feu en grand, forme / semaine / météo repliées.
+
 ## Prochaines étapes (audit)
 
-- Séance de qualité envoyée sur la montre via Intervals.icu : en attente (les cibles d'allure se perdent parfois vers Garmin d'après le forum Intervals ; à tester avec Florent).
+- Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).
 
 ## À décider
 

@@ -118,40 +118,40 @@ const CD = 'retour au calme 10 min';
 
 const LIB = {
   foncier: [
-    (p) => ({ code: 'CÔ', title: 'Côtes', detail: `${WU} · 10 × 30 s en côte, récup descente trottinée · ${CD}`, km: 9 }),
-    (p) => ({ code: 'FK', title: 'Fartlek', detail: `${WU} · 10 × 1 min vite (${P(p, '10', 'allure 10 km')}) / 1 min lent · ${CD}`, km: 10 }),
-    (p) => ({ code: 'SE', title: 'Seuil court', detail: `${WU} · 3 × 6 min à ${P(p, 'T', 'allure seuil')}, récup 1 min 30 · ${CD}`, km: 10 }),
+    (p) => ({ code: 'CÔ', title: 'Côtes', detail: `${WU} · 10 × 30 s en côte, récup descente trottinée · ${CD}`, km: 9, s: { n: 10, sec: 30, hill: true, rec: 90 } }),
+    (p) => ({ code: 'FK', title: 'Fartlek', detail: `${WU} · 10 × 1 min vite (${P(p, '10', 'allure 10 km')}) / 1 min lent · ${CD}`, km: 10, s: { n: 10, sec: 60, pace: '10', rec: 60 } }),
+    (p) => ({ code: 'SE', title: 'Seuil court', detail: `${WU} · 3 × 6 min à ${P(p, 'T', 'allure seuil')}, récup 1 min 30 · ${CD}`, km: 10, s: { n: 3, sec: 360, pace: 'T', rec: 90 } }),
   ],
   specifique: {
     '5K': [
-      (p) => ({ code: 'VMA', title: '10 × 400 m', detail: `${WU} · 10 × 400 m à ${P(p, 'R', 'allure vitesse')}, récup 1 min 15 · ${CD}`, km: 9 }),
-      (p) => ({ code: 'AS', title: '5 × 1000 m', detail: `${WU} · 5 × 1000 m à ${P(p, 'race', 'allure 5 km')}, récup 2 min · ${CD}`, km: 10 }),
-      (p) => ({ code: 'VMA', title: '6 × 800 m', detail: `${WU} · 6 × 800 m à ${P(p, 'I', 'allure VMA')}, récup 2 min · ${CD}`, km: 10 }),
+      (p) => ({ code: 'VMA', title: '10 × 400 m', detail: `${WU} · 10 × 400 m à ${P(p, 'R', 'allure vitesse')}, récup 1 min 15 · ${CD}`, km: 9, s: { n: 10, m: 400, pace: 'R', rec: 75 } }),
+      (p) => ({ code: 'AS', title: '5 × 1000 m', detail: `${WU} · 5 × 1000 m à ${P(p, 'race', 'allure 5 km')}, récup 2 min · ${CD}`, km: 10, s: { n: 5, m: 1000, pace: 'race', rec: 120 } }),
+      (p) => ({ code: 'VMA', title: '6 × 800 m', detail: `${WU} · 6 × 800 m à ${P(p, 'I', 'allure VMA')}, récup 2 min · ${CD}`, km: 10, s: { n: 6, m: 800, pace: 'I', rec: 120 } }),
     ],
     '10K': [
-      (p) => ({ code: 'AS', title: '4 × 2000 m', detail: `${WU} · 4 × 2000 m à ${P(p, 'race', 'allure 10 km')}, récup 2 min · ${CD}`, km: 12 }),
-      (p) => ({ code: 'VMA', title: '10 × 400 m', detail: `${WU} · 10 × 400 m à ${P(p, 'R', 'allure vitesse')}, récup 1 min 15 · ${CD}`, km: 9 }),
-      (p) => ({ code: 'AS', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, 'race', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11 }),
-      (p) => ({ code: 'VMA', title: '6 × 800 m', detail: `${WU} · 6 × 800 m à ${P(p, 'I', 'allure VMA')}, récup 2 min · ${CD}`, km: 10 }),
-      (p) => ({ code: 'SE', title: 'Seuil 2 × 10 min', detail: `${WU} · 2 × 10 min à ${P(p, 'T', 'allure seuil')}, récup 2 min · ${CD}`, km: 11 }),
+      (p) => ({ code: 'AS', title: '4 × 2000 m', detail: `${WU} · 4 × 2000 m à ${P(p, 'race', 'allure 10 km')}, récup 2 min · ${CD}`, km: 12, s: { n: 4, m: 2000, pace: 'race', rec: 120 } }),
+      (p) => ({ code: 'VMA', title: '10 × 400 m', detail: `${WU} · 10 × 400 m à ${P(p, 'R', 'allure vitesse')}, récup 1 min 15 · ${CD}`, km: 9, s: { n: 10, m: 400, pace: 'R', rec: 75 } }),
+      (p) => ({ code: 'AS', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, 'race', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11, s: { n: 6, m: 1000, pace: 'race', rec: 90 } }),
+      (p) => ({ code: 'VMA', title: '6 × 800 m', detail: `${WU} · 6 × 800 m à ${P(p, 'I', 'allure VMA')}, récup 2 min · ${CD}`, km: 10, s: { n: 6, m: 800, pace: 'I', rec: 120 } }),
+      (p) => ({ code: 'SE', title: 'Seuil 2 × 10 min', detail: `${WU} · 2 × 10 min à ${P(p, 'T', 'allure seuil')}, récup 2 min · ${CD}`, km: 11, s: { n: 2, sec: 600, pace: 'T', rec: 120 } }),
     ],
     Semi: [
-      (p) => ({ code: 'AS', title: '3 × 3 km', detail: `${WU} · 3 × 3 km à ${P(p, 'race', 'allure semi')}, récup 2 min · ${CD}`, km: 14 }),
-      (p) => ({ code: 'SE', title: 'Seuil 2 × 15 min', detail: `${WU} · 2 × 15 min à ${P(p, 'T', 'allure seuil')}, récup 3 min · ${CD}`, km: 13 }),
-      (p) => ({ code: 'AS', title: '5 × 2000 m', detail: `${WU} · 5 × 2000 m à ${P(p, 'race', 'allure semi')}, récup 1 min 30 · ${CD}`, km: 15 }),
-      (p) => ({ code: 'VMA', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, '10', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11 }),
+      (p) => ({ code: 'AS', title: '3 × 3 km', detail: `${WU} · 3 × 3 km à ${P(p, 'race', 'allure semi')}, récup 2 min · ${CD}`, km: 14, s: { n: 3, m: 3000, pace: 'race', rec: 120 } }),
+      (p) => ({ code: 'SE', title: 'Seuil 2 × 15 min', detail: `${WU} · 2 × 15 min à ${P(p, 'T', 'allure seuil')}, récup 3 min · ${CD}`, km: 13, s: { n: 2, sec: 900, pace: 'T', rec: 180 } }),
+      (p) => ({ code: 'AS', title: '5 × 2000 m', detail: `${WU} · 5 × 2000 m à ${P(p, 'race', 'allure semi')}, récup 1 min 30 · ${CD}`, km: 15, s: { n: 5, m: 2000, pace: 'race', rec: 90 } }),
+      (p) => ({ code: 'VMA', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, '10', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11, s: { n: 6, m: 1000, pace: '10', rec: 90 } }),
     ],
     Marathon: [
-      (p) => ({ code: 'SE', title: 'Seuil 2 × 20 min', detail: `${WU} · 2 × 20 min à ${P(p, 'T', 'allure seuil')}, récup 3 min · ${CD}`, km: 15 }),
-      (p) => ({ code: 'AS', title: '3 × 5 km allure marathon', detail: `${WU} · 3 × 5 km à ${P(p, 'race', 'allure marathon')}, récup 1 km souple · ${CD}`, km: 20 }),
-      (p) => ({ code: 'VMA', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, '10', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11 }),
+      (p) => ({ code: 'SE', title: 'Seuil 2 × 20 min', detail: `${WU} · 2 × 20 min à ${P(p, 'T', 'allure seuil')}, récup 3 min · ${CD}`, km: 15, s: { n: 2, sec: 1200, pace: 'T', rec: 180 } }),
+      (p) => ({ code: 'AS', title: '3 × 5 km allure marathon', detail: `${WU} · 3 × 5 km à ${P(p, 'race', 'allure marathon')}, récup 1 km souple · ${CD}`, km: 20, s: { n: 3, m: 5000, pace: 'race', rec: 240 } }),
+      (p) => ({ code: 'VMA', title: '6 × 1000 m', detail: `${WU} · 6 × 1000 m à ${P(p, '10', 'allure 10 km')}, récup 1 min 30 · ${CD}`, km: 11, s: { n: 6, m: 1000, pace: '10', rec: 90 } }),
     ],
   },
   affutage: [
-    (p) => ({ code: 'AS', title: 'Rappel d’allure', detail: `${WU} · 4 × 1000 m à ${P(p, 'race', 'allure course')}, récup 2 min · ${CD}`, km: 9 }),
+    (p) => ({ code: 'AS', title: 'Rappel d’allure', detail: `${WU} · 4 × 1000 m à ${P(p, 'race', 'allure course')}, récup 2 min · ${CD}`, km: 9, s: { n: 4, m: 1000, pace: 'race', rec: 120 } }),
   ],
   course: [
-    (p) => ({ code: 'AS', title: 'Rappel léger', detail: `Footing 25 min + 4 × 400 m à ${P(p, 'race', 'allure course')}, récup 1 min 30`, km: 7 }),
+    (p) => ({ code: 'AS', title: 'Rappel léger', detail: `Footing 25 min + 4 × 400 m à ${P(p, 'race', 'allure course')}, récup 1 min 30`, km: 7, s: { n: 4, m: 400, pace: 'race', rec: 90, wu: 1500, cd: 0 } }),
   ],
 };
 

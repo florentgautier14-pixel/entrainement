@@ -269,6 +269,13 @@ export function render(el) {
         </div>
       </div>
       <div class="field">
+        <div class="fl-l">Accueil<small>Simplifié : la séance du jour et le feu en grand, le reste replié (on peut défiler)</small></div>
+        <div class="seg run" style="margin:0;min-width:170px">
+          <button data-act="home-simple" data-v="0" class="${!getMeta('homeSimple', false) ? 'on' : ''}">Complet</button>
+          <button data-act="home-simple" data-v="1" class="${getMeta('homeSimple', false) ? 'on' : ''}">Simplifié</button>
+        </div>
+      </div>
+      <div class="field">
         <div class="fl-l">Annonces vocales du renfo<small>« Pompes, série 2 sur 3 », « Repos, 60 secondes »… (si le son est activé)</small></div>
         <div class="seg renfo" style="margin:0;min-width:140px">
           <button data-act="voice" data-v="1" class="${getMeta('voice', true) ? 'on' : ''}">Oui</button>
@@ -402,6 +409,7 @@ export function render(el) {
       return refresh();
     }
     if (act === 'bk-restore') return openRestore();
+    if (act === 'home-simple') { setMeta('homeSimple', b.dataset.v === '1'); return refresh(); }
     if (act === 'voice') { setMeta('voice', b.dataset.v === '1'); return refresh(); }
 
     // ----- Strava -----
