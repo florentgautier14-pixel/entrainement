@@ -7,6 +7,7 @@ import { sessionsOn } from '../planner.js';
 import { isValidated } from '../streak.js';
 import { esc, openSheet } from '../ui/components.js';
 import { setWeek } from './week.js';
+import { yearCompareHtml, attachYearCompare, setYearSport } from './year-compare.js';
 
 const MOIS_LONG = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const SPORT_ICON = { Ride: '🚴', VirtualRide: '🚴', EBikeRide: '🚴', Walk: '🚶', Hike: '🥾', Swim: '🏊', Elliptical: '⚙️', WeightTraining: '🏋️', Workout: '🏋️', Yoga: '🧘' };
@@ -178,7 +179,7 @@ function extrasHtml(ym, idx, today, days) {
       </button>`).join('')}
     </div>` : '';
 
-  return stats + chart + list;
+  return stats + chart + yearCompareHtml(today) + list;
 }
 
 export function render(el) {
@@ -247,11 +248,14 @@ export function render(el) {
       if (b.dataset.act === 'prev') month = shiftMonth(month, -1);
       if (b.dataset.act === 'next') month = shiftMonth(month, 1);
       if (b.dataset.act === 'now') month = today.slice(0, 7);
+      if (b.dataset.act === 'ysport') setYearSport(b.dataset.v);
       return window.dispatchEvent(new Event('app:refresh'));
     }
     const d = e.target.closest('[data-day]');
     if (d) openDay(d.dataset.day, idx);
   });
+
+  attachYearCompare(el);
 
   // Glisser horizontalement sur le calendrier pour changer de mois.
   const cal = el.querySelector('#cal');

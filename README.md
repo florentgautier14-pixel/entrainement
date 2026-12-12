@@ -68,6 +68,7 @@ Fichiers : `js/strava/auth.js` (OAuth + jetons), `api.js`, `sync.js`, `stats.js`
 
 Vue mois en calendrier : km de course par jour, points course / renfo / routine, détail au toucher
 (y compris les autres activités Strava, marquées « hors course »), résumé du mois, swipe pour changer de mois.
+Cumul de l'année (v4.4) : courbe de l'année en cours vs l'année précédente, course (km), vélo (km) ou HIIT (temps).
 Avant le début du suivi, l'historique vient des sorties Strava.
 
 ## Serveur (v4) : notifications + coach Claude
