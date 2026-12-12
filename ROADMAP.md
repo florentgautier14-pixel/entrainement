@@ -67,9 +67,16 @@
 - [x] Ressenti après chaque séance (effort 1-10 + douleur éventuelle), demandé après la coche ou le renfo guidé, « Ressenti ? » sinon. Envoyé au coach ; une douleur qui revient passe le feu au rouge.
 - [x] HIIT Strava = renfo : une activité HIIT de 5 min ou plus coche le renfo du jour (ou en crée un).
 
+## Fait en v5.2 (audit, étape 4)
+
+- [x] Progression du renfo : répétitions de la meilleure série notées en fin de séance guidée, « Dernière fois 11 · vise 12 » sur l'écran de départ, progression sur 3 mois dans la liste.
+- [x] Questions au coach Claude depuis l'écran Coach (réponse avec tout ton contexte).
+- [x] Trophées dans le Journal (série de routine, km de l'année, renfos, séances de qualité, records) + message à chaque nouveau palier.
+- [x] « Partager ma semaine » (écran Semaine) : image prête pour WhatsApp.
+
 ## Prochaines étapes (audit)
 
-- Ensuite : progression du renfo, discussion avec le coach, séance sur la montre, trophées, partage.
+- Séance de qualité envoyée sur la montre via Intervals.icu : en attente (les cibles d'allure se perdent parfois vers Garmin d'après le forum Intervals ; à tester avec Florent).
 
 ## À décider
 

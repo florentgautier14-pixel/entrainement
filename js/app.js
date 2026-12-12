@@ -17,6 +17,7 @@ import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
 import { sync, syncIfStale } from './strava/sync.js';
 import { backupIfStale } from './backup.js';
+import { newTrophies } from './trophies.js';
 
 const ROUTES = {
   '': home,
@@ -48,6 +49,15 @@ async function autoSync(force = false) {
   else if (r.error && (force || !r.rateLimited)) toast(r.error);
   autoRefresh();
 }
+
+/** Félicite pour chaque nouveau trophée (une fois). */
+function celebrateTrophies() {
+  try {
+    const fresh = newTrophies();
+    if (fresh.length) setTimeout(() => toast(`🏆 Nouveau trophée : ${fresh.map((t) => `${t.icon} ${t.label}`).join(', ')}`, { ms: 7000 }), 2500);
+  } catch (e) { console.warn(e); }
+}
+window.addEventListener('app:refresh', () => { if (current !== player) celebrateTrophies(); });
 
 const view = document.getElementById('view');
 let cleanup = null;

@@ -7,7 +7,7 @@
 import { sendPush } from './push.js';
 import { exchangeCode, accessToken, stravaApi, ensureWebhook, compactActivity, summaryActivity, ANALYSED_SPORTS, isRun } from './strava.js';
 import { wellness, targetSleepSecs, fmtClock, fmtHours } from './health.js';
-import { analyseActivity, weeklyReview } from './coach.js';
+import { analyseActivity, weeklyReview, answerQuestion } from './coach.js';
 
 const DAY = 86400;
 const WEEKDAYS = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
@@ -468,6 +468,20 @@ async function route(request, env, ctx, url) {
   }
   if (pathname === '/insights' && method === 'GET') {
     return json((await env.KV.get('insights', 'json')) || []);
+  }
+  if (pathname === '/coach/ask' && method === 'POST') {
+    if (!env.ANTHROPIC_API_KEY) return json({ error: 'Questions au coach : clé API Claude nécessaire sur le serveur.' }, 400);
+    const question = String(body.question || '').trim().slice(0, 1500);
+    if (question.length < 3) return json({ error: 'Pose ta question en quelques mots.' }, 400);
+    const insights = (await env.KV.get('insights', 'json')) || [];
+    const history = insights.filter((i) => i.type === 'qa').slice(0, 4).map((i) => ({ question: i.question, reponse: i.body.slice(0, 800) }));
+    const data = await reviewData(env);
+    const ctx = (await env.KV.get('ctx', 'json')) || {};
+    const r = await answerQuestion(env, { question, history, ...data, ctx });
+    const now = local(env);
+    const insight = { id: `qa-${Date.now()}`, type: 'qa', date: now.date, title: 'Ta question', question, headline: r.headline, body: r.body, createdAt: Date.now() };
+    await saveInsight(env, insight);
+    return json(insight);
   }
   if (pathname === '/coach/review' && method === 'POST') {
     return json(await review(env));

@@ -93,3 +93,29 @@ Fais le bilan de ses 8 dernières semaines, avec un regard de coach.
 300 mots maximum au total.`;
   return split(await ask(env, prompt, { maxTokens: 12000, effort: 'high' }));
 }
+
+/** Question libre de l'athlète (écran Coach), avec tout son contexte et l'historique récent. */
+export async function answerQuestion(env, { question, history, weeks, activities, wellnessWeeks, ctx }) {
+  const prompt = `CONTEXTE ATHLÈTE
+Profil : ${ctx.athleteNote || 'non renseigné'}
+Programme (semaine type) : ${fmt(ctx.program || {})}
+Plan (objectif, phases, séances de qualité) : ${fmt(ctx.plan || {})}
+Allures personnelles : ${fmt(ctx.allures || {})}
+Feu du jour et charge : ${fmt({ feu: ctx.feu_du_jour, charge: ctx.charge })}
+Records : ${fmt(ctx.records || {})}
+Séances de l'appli (avec ressentis et douleurs) : ${fmt(ctx.sessions || [])}
+
+SYNTHÈSE PAR SEMAINE (Strava) : ${fmt(weeks)}
+DÉTAIL DES ACTIVITÉS (8 semaines) : ${fmt(activities)}
+SOMMEIL / VFC / FC REPOS PAR SEMAINE (Garmin) : ${fmt(wellnessWeeks)}
+
+ÉCHANGES PRÉCÉDENTS : ${fmt(history || [])}
+
+QUESTION DE L'ATHLÈTE : ${question}
+
+CONSIGNE
+Réponds directement à la question, en t'appuyant sur ses données. Écris d'abord UNE ligne de résumé
+de 90 caractères maximum, puis une ligne vide, puis ta réponse (200 mots maximum, puces si utile).
+Si la question touche à une douleur qui dure ou à la santé, conseille aussi de consulter.`;
+  return split(await ask(env, prompt, { maxTokens: 8000, effort: 'medium' }));
+}

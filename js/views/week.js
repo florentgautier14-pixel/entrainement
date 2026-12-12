@@ -5,6 +5,7 @@ import { ensureWeek, sessionsOn, weekKm, getSession, moveSession, markPlanned } 
 import { SLOT_LABEL } from '../data/program.js';
 import { weekTarget } from '../plan.js';
 import { phaseChip, openPlan } from '../ui/plan-sheet.js';
+import { shareWeek } from '../ui/share.js';
 import { dayValidated } from '../streak.js';
 import { esc, refresh, haptic, toast } from '../ui/components.js';
 import { openActions, openAdd, doneFlow } from '../ui/session-sheet.js';
@@ -71,6 +72,7 @@ export function render(el) {
     ${isCurrent ? '' : '<button class="btn small full" data-act="now" style="margin-bottom:10px">Revenir à cette semaine</button>'}
     ${beforeStart ? '<p class="hint">Cette semaine est antérieure au début du suivi.</p>' : '<p class="hint">Touche une séance pour la gérer · appui long pour la glisser vers un autre jour.</p>'}
     ${days.map((k) => dayCard(k, today)).join('')}
+    ${beforeStart ? '' : '<button class="btn full" data-act="share" style="margin-top:6px">📤 Partager ma semaine</button>'}
   `;
 
   let suppressClick = false;
@@ -83,6 +85,7 @@ export function render(el) {
       const act = btn.dataset.act;
       if (act === 'prev') { weekMon = addDays(weekMon, -7); return refresh(); }
       if (act === 'plan') return openPlan();
+      if (act === 'share') return shareWeek(weekMon, today);
       if (act === 'next') { weekMon = addDays(weekMon, 7); return refresh(); }
       if (act === 'now') { weekMon = mondayOf(today); return refresh(); }
       if (act === 'add') return openAdd(btn.closest('[data-day]').dataset.day);

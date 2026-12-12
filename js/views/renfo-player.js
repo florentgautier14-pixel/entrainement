@@ -2,7 +2,8 @@
 // passage automatique, écran maintenu allumé.
 import { getMeta, setMeta, addLog } from '../db.js';
 import { todayKey, fmtDuration, mondayOf } from '../dates.js';
-import { RENFO, buildSteps, totalDuration, blockLines } from '../data/renfo.js';
+import { RENFO, buildSteps, totalDuration, blockLines, repExercises } from '../data/renfo.js';
+import { lastReps, nextTarget } from '../renfo-progress.js';
 import { phaseInfo } from '../data/daily.js';
 import { completeRenfo, suggestedRenfo, ensureWeek, sessionsOn } from '../planner.js';
 import { createFigure } from '../ui/figures.js';
@@ -154,6 +155,7 @@ export function render(el, letter) {
           <div class="ex-fig"></div>
           <b>${n + 1}. ${esc(l.name)}</b>
           <span class="ex-what">${esc(l.what)}</span>
+          ${!l.timed && lastReps(l.ex) ? `<span class="ex-last">Dernière fois ${lastReps(l.ex)} · vise <b>${nextTarget(l.ex)}</b></span>` : ''}
           <small>${esc(l.cue || '')}</small>
         </div>`).join('')}
       </div>
@@ -315,6 +317,10 @@ export function render(el, letter) {
     }
   }
 
+  // Progression : répétitions de la meilleure série, pré-remplies avec la dernière fois.
+  const repEx = repExercises(letter);
+  const reps = Object.fromEntries(repEx.map((x) => [x.ex, lastReps(x.ex) || 0]));
+
   function finish(early = false) {
     mode = 'done';
     clearInterval(timer);
@@ -330,6 +336,10 @@ export function render(el, letter) {
       <div style="font-size:72px">💪</div>
       <h2>${early ? 'Séance arrêtée' : `Séance ${letter} terminée !`}</h2>
       <p class="muted">${done}/${works} séries · durée ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
+      ${repEx.length ? `<div class="reps-log"><div class="grid-label">Ta meilleure série (répétitions)</div>
+        ${repEx.map((x) => `<div class="rl-row"><span>${esc(x.name.replace(' sur chaise romaine', '').replace(' suspendu', ''))}</span>
+          <div class="stepper sm"><button data-act="rep-" data-ex="${x.ex}" aria-label="Moins">−</button><span class="val" id="rep-${x.ex}">${reps[x.ex] || 0}</span><button data-act="rep+" data-ex="${x.ex}" aria-label="Plus">+</button></div></div>`).join('')}
+      </div>` : ''}
       <button class="btn primary pl-big" data-act="validate" data-real="${real}">✓ Valider la séance</button>
       <button class="btn link" data-act="leave">Fermer sans valider</button>
     </div>`);
@@ -343,6 +353,13 @@ export function render(el, letter) {
     if (!b) return;
     const act = b.dataset.act;
     if (act === 'start') return start();
+    if (act === 'rep+' || act === 'rep-') {
+      const ex = b.dataset.ex;
+      reps[ex] = Math.max(0, (reps[ex] || 0) + (act === 'rep+' ? 1 : -1));
+      el.querySelector(`#rep-${ex}`).textContent = reps[ex];
+      haptic(8);
+      return;
+    }
     if (act === 'pause') return togglePause();
     if (act === 'next') { if (mode === 'run' || mode === 'pause') goTo(i + 1, true); return; }
     if (act === 'prev') { if (mode === 'run' || mode === 'pause') goTo(i - 1, true); return; }
@@ -355,7 +372,7 @@ export function render(el, letter) {
     }
     if (act === 'validate') {
       const done = completeRenfo(today, letter);
-      addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now() });
+      addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now(), reps: Object.fromEntries(Object.entries(reps).filter(([, n]) => n > 0)) });
       toast(`Renfo ${letter} validé 💪`);
       location.hash = '#/';
       if (done) setTimeout(() => openFeel(done), 350);

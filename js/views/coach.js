@@ -1,6 +1,6 @@
 // Coach : analyses de Claude (chaque sortie running / vélo) et bilan de progression.
 import { fmtShort, fmtKm } from '../dates.js';
-import { isPaired, getServer, getInsights, fetchInsights, markInsightsSeen, requestReview, requestAnalyze } from '../server.js';
+import { isPaired, getServer, getInsights, fetchInsights, markInsightsSeen, requestReview, requestAnalyze, askCoach } from '../server.js';
 import { syncCoach } from '../coach-context.js';
 import { esc, refresh, toast } from '../ui/components.js';
 
@@ -27,6 +27,13 @@ export function md(text) {
 const SPORT_ICON = (s) => (/Ride/.test(s || '') ? '🚴' : '🏃');
 
 function insightCard(i) {
+  if (i.type === 'qa') {
+    return `<article class="card coach-qa">
+      <div class="qa-q"><span>🙋</span><p>${esc(i.question)}</p><small>${fmtShort(i.date)}</small></div>
+      <p class="ca-headline">${esc(i.headline)}</p>
+      <div class="md">${md(i.body)}</div>
+    </article>`;
+  }
   if (i.type === 'review') {
     return `<article class="card coach-review">
       <div class="cr-head"><span>🧠</span><div><b>${esc(i.title)}</b><small>${fmtShort(i.date)}</small></div></div>
@@ -44,6 +51,7 @@ function insightCard(i) {
 }
 
 let busy = '';
+let draft = '';
 let lastFetch = 0;
 
 export function render(el) {
@@ -55,6 +63,7 @@ export function render(el) {
   const list = getInsights();
   const reviews = list.filter((i) => i.type === 'review');
   const acts = list.filter((i) => i.type === 'activity');
+  const qas = list.filter((i) => i.type === 'qa');
   markInsightsSeen();
 
   el.innerHTML = `
@@ -70,6 +79,12 @@ export function render(el) {
         <button class="btn" data-act="analyze" ${busy ? 'disabled' : ''}>${busy === 'analyze' ? '⏳ Analyse…' : '🏃 Dernière sortie'}</button>
       </div>` : isPaired() ? '' : `
       <a class="card connect-card" href="#/reglages"><div class="sess-ico">🧠</div><div class="sess-main"><b>Relie le serveur</b><div class="sess-detail">Réglages → Serveur : analyses de Claude après chaque sortie, bilan du dimanche, notifications.</div></div></a>`}
+    ${isPaired() && getServer().claudeApi ? `
+      <div class="card ask-card">
+        <textarea id="askQ" rows="2" placeholder="Pose une question au coach : « Je cours un trail dimanche, j'adapte comment ma semaine ? »">${esc(draft)}</textarea>
+        <button class="btn flame full" data-act="ask" ${busy ? 'disabled' : ''}>${busy === 'ask' ? '⏳ Le coach réfléchit… (≈ 30 s)' : '💬 Demander'}</button>
+      </div>
+      ${qas.slice(0, 3).map(insightCard).join('')}` : ''}
     ${reviews[0] ? `<h2 class="section-title">Dernier bilan</h2>${insightCard(reviews[0])}` : ''}
     ${acts.length ? `<h2 class="section-title">Sorties analysées</h2>${acts.slice(0, 20).map(insightCard).join('')}` : ''}
     ${reviews.length > 1 ? `<h2 class="section-title">Bilans précédents</h2>${reviews.slice(1, 6).map(insightCard).join('')}` : ''}
@@ -82,12 +97,17 @@ export function render(el) {
     const act = b.dataset.act;
     try {
       if (act === 'reload') { await syncCoach({ force: true }); await fetchInsights(); return refresh(); }
+      if (act === 'ask') {
+        draft = el.querySelector('#askQ').value;
+        if (draft.trim().length < 3) return toast('Écris ta question d’abord.');
+      }
       busy = act;
       refresh();
       if (act === 'review') { await syncCoach({ force: true }); await requestReview(); }
       if (act === 'analyze') await requestAnalyze();
+      if (act === 'ask') { await syncCoach({ force: true }); await askCoach(draft.trim()); draft = ''; }
       await fetchInsights();
-      toast(act === 'review' ? 'Bilan prêt ✓' : 'Analyse prête ✓');
+      toast(act === 'review' ? 'Bilan prêt ✓' : act === 'ask' ? 'Réponse du coach ✓' : 'Analyse prête ✓');
     } catch (err) {
       toast(err.message, { ms: 6000 });
     } finally {
