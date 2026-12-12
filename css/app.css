@@ -441,8 +441,9 @@ input[type=text], input[type=password] {
 /* ============ Forme ============ */
 .section-title .sec-link { float: right; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); font-size: 13px; }
 .forme-card { border-left: 4px solid var(--renfo); }
-.forme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px; }
-.ft { display: flex; flex-direction: column; min-width: 0; }
+.forme-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px 8px; }
+.ft { display: flex; flex-direction: column; min-width: 0; grid-column: span 4; }
+.ft.q { grid-column: span 3; }
 .fg-h { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin-bottom: -4px; }
 .fg-h span + span { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .fg-h .good { color: var(--done); } .fg-h .bad { color: var(--flame); }
