@@ -301,6 +301,25 @@ function openDay(k) {
   });
 }
 
+// Légende : seulement les codes présents cette semaine-là, en pastilles comme dans la grille.
+const CODE_TXT = {
+  SL: 'sortie longue', SG: 'groupe', EF: 'footing', EFc: 'footing court', LD: 'lignes droites',
+  SE: 'seuil', VMA: 'vitesse', AS: 'allure course', 'CÔ': 'côtes', FK: 'fartlek', '🏁': 'course',
+};
+
+function legend(keys) {
+  const seen = new Map();
+  let renfo = false;
+  keys.forEach((k) => sessionsOn(k).filter((s) => s.status !== 'cancelled').forEach((s) => {
+    const c = sessionCode(s);
+    if (s.kind === 'renfo') renfo = true;
+    else if (!seen.has(c.c)) seen.set(c.c, c);
+  }));
+  const items = [...seen.values()].map((c) => `<span><i class="sc ${c.cls}">${c.c}</i>${CODE_TXT[c.c] || 'qualité'}</span>`);
+  if (renfo) items.push('<span><i class="sc renfo">A–E</i>renfo</span>');
+  return items.length ? `<div class="wn-legend">${items.join('')}</div>` : '';
+}
+
 function nextWeekCard(today) {
   const mon = addDays(mondayOf(today), 7);
   ensureWeek(mon);
@@ -319,7 +338,7 @@ function nextWeekCard(today) {
         ${hasWx ? wxCell(k) : ''}
       </div>`;
     }).join('')}</div>
-    <div class="wn-legend">SL sortie longue · SG groupe · EF endurance · LD lignes droites · <b class="q">AS VMA SE CÔ FK</b> qualité · A–E renfo</div>
+    ${legend(keys)}
   </div>`;
 }
 

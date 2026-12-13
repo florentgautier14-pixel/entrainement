@@ -12,14 +12,16 @@ import { reference, paceTable, raceTime, vdot, fmtPace } from './paces.js';
 
 // ---------- Objectif ----------
 
+// prep : durée de la prépa par défaut (semaines avant la semaine de course) ; avant, on reste en entretien.
+// peak : volume au pic = volume de référence (max) × peak ; longMax : plus longue sortie longue (km).
 export const DISTANCES = {
-  '5K': { label: '5 km', m: 5000, aff: 1, spec: 5 },
-  '10K': { label: '10 km', m: 10000, aff: 1, spec: 6 },
-  Semi: { label: 'Semi-marathon', m: 21097.5, aff: 1, spec: 7 },
-  Marathon: { label: 'Marathon', m: 42195, aff: 2, spec: 8 },
+  '5K': { label: '5 km', m: 5000, aff: 1, spec: 5, prep: 10, peak: 1.15, longMax: 16 },
+  '10K': { label: '10 km', m: 10000, aff: 1, spec: 6, prep: 12, peak: 1.25, longMax: 18 },
+  Semi: { label: 'Semi-marathon', m: 21097.5, aff: 1, spec: 7, prep: 16, peak: 1.4, longMax: 22 },
+  Marathon: { label: 'Marathon', m: 42195, aff: 2, spec: 8, prep: 22, peak: 1.8, longMax: 30 },
 };
 
-/** { name, date: 'YYYY-MM-DD', dist: '10K'…, target: secondes | null } */
+/** { name, date: 'YYYY-MM-DD', dist: '10K'…, target: secondes | null, start?: lundi 'YYYY-MM-DD', peak?: km } */
 export const getGoal = () => getMeta('goal', null);
 export const setGoal = (g) => setMeta('goal', g);
 
@@ -67,30 +69,71 @@ export const PHASES = {
 
 const weeksBetween = (mon, raceMon) => Math.round((Date.parse(raceMon) - Date.parse(mon)) / (7 * 86400000));
 
-/** Phase d'une semaine (lundi) : { key, ...PHASES[key], weeksToRace }. */
+/** Lundi de début de prépa proposé par défaut (avant : entretien). */
+export function defaultPrepStart(g) {
+  const d = g && DISTANCES[g.dist];
+  return d && g.date ? addDays(mondayOf(g.date), -7 * d.prep) : null;
+}
+
+/** Nombre de semaines de prépa (avant la semaine de course) pour l'objectif. */
+function prepWeeks(g) {
+  const d = DISTANCES[g.dist];
+  const start = g.start ? mondayOf(g.start) : defaultPrepStart(g);
+  // Au moins l'affûtage + 2 semaines, au plus 30 semaines.
+  return Math.min(30, Math.max(d.aff + 2, weeksBetween(start, mondayOf(g.date))));
+}
+
+/** Volume au pic proposé (km/sem, max de la fourchette), arrondi à 5 km. */
+export function defaultPeakKm(dist) {
+  const d = DISTANCES[dist];
+  return d ? Math.round((getBaseKm().max * d.peak) / 5) * 5 : getBaseKm().max;
+}
+
+/** Phase d'une semaine (lundi) : { key, ...PHASES[key], weeksToRace, prepIdx, prepLen }. */
 export function phaseOf(mon) {
   const g = getGoal();
   if (!g || !g.date || !DISTANCES[g.dist]) return { key: 'entretien', ...PHASES.entretien, weeksToRace: null };
   const d = DISTANCES[g.dist];
   const w = weeksBetween(mon, mondayOf(g.date));
+  const len = prepWeeks(g);
   let key;
-  if (w < -1) key = 'entretien';
+  let idx = null; // 0 = première semaine de prépa
+  if (w < -1 || w > len) key = 'entretien';
   else if (w === -1) key = 'recup';
   else if (w === 0) key = 'course';
   else if (w <= d.aff) key = 'affutage';
   else {
-    const k = w - d.aff - 1; // 0 = dernière semaine avant l'affûtage
-    if (k > 0 && (k + 1) % 4 === 0) key = 'recup';
-    else key = k < d.spec ? 'specifique' : 'foncier';
+    idx = len - w;
+    // Une semaine de récup toutes les 4 semaines, comptées depuis le début de la prépa.
+    // Pas de récup juste avant l'affûtage (on arriverait trop frais trop tôt).
+    if ((idx + 1) % 4 === 0 && w - d.aff > 2) key = 'recup';
+    else key = w - d.aff <= d.spec ? 'specifique' : 'foncier';
   }
-  return { key, ...PHASES[key], weeksToRace: w >= 0 ? w : null };
+  return { key, ...PHASES[key], weeksToRace: w >= 0 ? w : null, prepIdx: idx, prepLen: len };
 }
 
-/** Volume visé pour une semaine (km), arrondi. */
+/**
+ * Volume visé pour une semaine (km), arrondi.
+ * Pendant la prépa, le volume monte progressivement du volume de référence jusqu'au pic,
+ * atteint ~4 semaines avant l'affûtage puis tenu ; récup = -30 % ; affûtage en baisse.
+ */
 export function weekTarget(mon) {
   const base = getBaseKm();
   const p = phaseOf(mon);
-  return { min: Math.round(base.min * p.vol), max: Math.round(base.max * p.vol), phase: p };
+  const g = getGoal();
+  const ratio = base.min / base.max;
+  const range = (max) => ({ min: Math.round(max * ratio), max: Math.round(max), phase: p });
+  if (!g || !DISTANCES[g.dist] || p.key === 'entretien') return range(base.max * p.vol);
+  const d = DISTANCES[g.dist];
+  const peak = Math.max(base.max, Number(g.peak) || defaultPeakKm(g.dist));
+  const w = p.weeksToRace;
+  if (p.key === 'course') return range(peak * 0.4);
+  if (p.key === 'recup' && w == null) return range(base.max * 0.7); // semaine après la course
+  if (p.key === 'affutage') return range(peak * (w === 1 ? 0.6 : 0.75));
+  const build = Math.max(1, p.prepLen - d.aff - 4); // semaines pour monter jusqu'au pic
+  const f = Math.min(1, (p.prepIdx + 1) / build);
+  const vol = base.max + (peak - base.max) * f;
+  return { ...range(p.key === 'recup' ? vol * 0.7 : vol), ramp: f };
 }
 
 // ---------- Allures ----------
@@ -166,17 +209,28 @@ export function qualityFor(mon) {
   return list[n](planPaces());
 }
 
+/** Km de la sortie longue d'une semaine de prépa (foncier, spécifique). */
+export function longKm(mon) {
+  const g = getGoal();
+  const ph = phaseOf(mon);
+  if (!g || !DISTANCES[g.dist] || !['foncier', 'specifique'].includes(ph.key)) return null;
+  // Elle s'allonge au même rythme que le volume : de la sortie longue habituelle au plafond.
+  const start = SUNDAY_VARIANTS.solo.km;
+  return Math.round(start + (DISTANCES[g.dist].longMax - start) * (weekTarget(mon).ramp || 0));
+}
+
 /** Sortie longue du dimanche, adaptée à la phase. */
 export function sundayFor(mon, variant) {
   const ph = phaseOf(mon);
   const base = SUNDAY_VARIANTS[variant];
   const p = planPaces();
   const g = getGoal();
+  const km = longKm(mon);
   if (ph.key === 'specifique' && variant === 'solo') {
-    const long = g.dist === 'Marathon' ? { km: 24, d: '1h45-2h, dont 3 × 15 min' } : g.dist === 'Semi' ? { km: 18, d: '1h20-1h30, dont 2 × 15 min' } : { km: 15, d: '1h05-1h15, dont 3 × 8 min' };
-    return { ...base, title: 'Sortie longue avec rythme', detail: `${long.d} à ${P(p, g.dist === 'Marathon' ? 'race' : 'S', 'allure semi')} — la séance à ne pas rater`, km: long.km };
+    const part = g.dist === 'Marathon' ? `dont 3 × 15 min à ${P(p, 'race', 'allure marathon')}` : g.dist === 'Semi' ? `dont 2 × 15 min à ${P(p, 'S', 'allure semi')}` : `dont 3 × 8 min à ${P(p, 'S', 'allure semi')}`;
+    return { ...base, title: 'Sortie longue avec rythme', detail: `~${km} km, ${part} — la séance à ne pas rater`, km };
   }
-  if (ph.key === 'foncier' && variant === 'solo') return { ...base, km: base.km + 2, detail: '1h10-1h25, EF/vallonné — la séance à ne pas rater' };
+  if (ph.key === 'foncier' && variant === 'solo') return { ...base, km, detail: `~${km} km en endurance, vallonné — la séance à ne pas rater` };
   if (ph.key === 'recup' || ph.key === 'affutage') return { ...base, km: Math.round(base.km * 0.75), detail: '50 min à 1h, tranquille' };
   return base;
 }
