@@ -12,6 +12,7 @@ import * as perfs from './views/perfs.js';
 import * as forme from './views/forme.js';
 import * as coach from './views/coach.js';
 import { syncCoach } from './coach-context.js';
+import { resetFutureWeeks } from './plan.js';
 import { refreshWeather, weatherOutdated } from './weather.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
@@ -165,6 +166,11 @@ async function boot() {
     setMeta('startWeek', mondayOf(t));
     setMeta('pullStart', t);
     setMeta('installedAt', t);
+  }
+  // v5.4 : nouveau calcul du plan (début de prépa, volume progressif) → on recalcule les semaines à venir.
+  if (getMeta('planRev', 0) < 2) {
+    resetFutureWeeks();
+    setMeta('planRev', 2);
   }
   // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
   const callback = handleCallback();

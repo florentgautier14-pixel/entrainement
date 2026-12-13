@@ -151,11 +151,64 @@ export function render(el) {
   });
 }
 
-// ---------- Synthèse pour l'accueil (compacte, données uniquement) ----------
+// ---------- Synthèse pour l'accueil (v5.4) : chaque score coloré bon / moyen / à surveiller ----------
 
-function tile(key, value, sub, cls = '', wide = '') {
+const LEVEL_WORD = { good: 'Bon', mid: 'Moyen', bad: 'À surveiller' };
+
+/** Niveau d'un score : par rapport à des repères connus (sommeil) ou à tes propres moyennes. */
+function levelOf(key, v, today) {
+  if (v == null) return { level: '', word: '' };
+  const avg28 = (k, end) => periodStats(k, end, 28).avg;
+  const yest = addDays(today, -1);
+  const ratio = (k) => { const a = avg28(k, addDays(yest, -1)); return a ? v / a : null; };
+  const delta = (k, end) => { const a = avg28(k, addDays(end, -1)); return a == null ? null : v - a; };
+  switch (key) {
+    case 'sleepScore':
+      // Échelle Garmin : 90+ excellent, 80-89 bon, 60-79 moyen, < 60 mauvais.
+      return v >= 90 ? { level: 'good', word: 'Excellent' } : v >= 80 ? { level: 'good', word: 'Bon' } : v >= 60 ? { level: 'mid', word: 'Moyen' } : { level: 'bad', word: 'Mauvais' };
+    case 'sleepSecs': {
+      const d = delta('sleepSecs', today);
+      const word = d == null ? '' : `${fmtDelta('sleepSecs', d)} vs moy.`;
+      return { level: v >= 7.25 * 3600 ? 'good' : v >= 6.5 * 3600 ? 'mid' : 'bad', word };
+    }
+    case 'hrv': {
+      const st = hrvStatus(today);
+      if (st.status === 'equilibree') return { level: 'good', word: 'Équilibrée' };
+      if (st.status === 'haute') return { level: 'good', word: 'Haute' };
+      if (st.status === 'basse') return { level: 'bad', word: 'Sous ta zone' };
+      const r = ratio('hrv');
+      return { level: r == null ? '' : r >= 0.95 ? 'good' : r >= 0.88 ? 'mid' : 'bad', word: 'Calibrage' };
+    }
+    case 'restingHR': {
+      const d = delta('restingHR', yest);
+      if (d == null) return { level: '', word: '' };
+      return { level: d <= 1 ? 'good' : d <= 3 ? 'mid' : 'bad', word: fmtDelta('restingHR', Math.round(d)) };
+    }
+    case 'steps':
+    case 'floorsClimbed': {
+      const r = ratio(key);
+      const d = delta(key, yest);
+      const ok = key === 'steps' ? v >= 10000 : false;
+      return { level: r == null ? (ok ? 'good' : '') : ok || r >= 0.9 ? 'good' : r >= 0.6 ? 'mid' : 'bad', word: d == null ? '' : fmtDelta(key, Math.round(d)) };
+    }
+    case 'vo2max': {
+      const prev = latest('vo2max', addDays(today, -90), 30);
+      const d = prev ? v - prev.v : null;
+      if (d == null) return { level: 'good', word: '' };
+      return { level: d >= -0.5 ? 'good' : d >= -1.5 ? 'mid' : 'bad', word: Math.abs(d) < 0.5 ? 'stable' : `${fmtDelta('vo2max', d)} / 3 mois` };
+    }
+    default: return { level: '', word: '' };
+  }
+}
+
+function tile(key, today, point, value, wide = '') {
   const m = METRICS[key];
-  return `<div class="ft ${wide}"><span class="ft-l">${m.icon} ${m.short}</span><b>${value}</b><small class="${cls}">${sub || '&nbsp;'}</small></div>`;
+  const { level, word } = point ? levelOf(key, point.v, today) : { level: '', word: 'en attente' };
+  return `<div class="ft ${wide} ${level ? `lv-${level}` : 'lv-none'}" title="${level ? LEVEL_WORD[level] : ''}">
+    <span class="ft-l">${m.icon} ${m.short}</span>
+    <b>${value}</b>
+    <small>${word || '&nbsp;'}</small>
+  </div>`;
 }
 
 export function summaryCard(today) {
@@ -167,30 +220,34 @@ export function summaryCard(today) {
   const sleep = latest('sleepScore', today, 0);
   const dur = latest('sleepSecs', today, 0);
   const hrv = latest('hrv', today, 0);
-  const st = hrvStatus(today);
-  const wait = 'en attente de synchro';
   // 📅 Hier : journée complète.
   const yest = addDays(today, -1);
   const rhr = latest('restingHR', yest, 0);
-  const rhrAvg = periodStats('restingHR', yest, 28).avg;
-  const rhrDelta = rhr && rhrAvg ? rhr.v - rhrAvg : null;
   const steps = latest('steps', yest, 0);
   const floors = latest('floorsClimbed', yest, 0);
   const vo2 = latest('vo2max', today, 90);
-  const vo2Prev = latest('vo2max', addDays(today, -90), 30);
-  const vo2Delta = vo2 && vo2Prev ? vo2.v - vo2Prev.v : null;
+  const u = (t) => `<span class="u">${t}</span>`;
+
+  const tiles = [
+    ['sleepScore', sleep, sleep && METRICS.sleepScore.fmt(sleep.v)],
+    ['sleepSecs', dur, dur && fmtHours(dur.v)],
+    ['hrv', hrv, hrv && `${METRICS.hrv.fmt(hrv.v)}${u(' ms')}`],
+    ['restingHR', rhr, rhr && `${METRICS.restingHR.fmt(rhr.v)}${u(' bpm')}`, 'q'],
+    ['steps', steps, steps && METRICS.steps.fmt(steps.v), 'q'],
+    ['floorsClimbed', floors, floors && METRICS.floorsClimbed.fmt(floors.v), 'q'],
+    ['vo2max', vo2, vo2 && METRICS.vo2max.fmt(vo2.v), 'q'],
+  ];
+  const counts = { good: 0, mid: 0, bad: 0 };
+  tiles.forEach(([k, pt]) => { if (pt) { const l = levelOf(k, pt.v, today).level; if (l) counts[l] += 1; } });
+  const sumUp = ['good', 'mid', 'bad'].filter((l) => counts[l]).map((l) => `<span class="fs-${l}"><i></i>${counts[l]}</span>`).join('');
+  const html = (list) => list.map(([k, pt, val, wide]) => tile(k, today, pt, val || '—', wide)).join('');
 
   const b = bedtimeFor(today);
   const bed = b ? `<a class="bed-line" href="#/forme"><span class="bl-ico">🌙</span><span class="bl-txt">Ce soir, coucher à <b>${b.bed}</b><small>lever ${b.wake} · ${b.sleep} de sommeil pour viser ≥ 90</small></span></a>` : '';
   return `<div class="card forme-card">${bed}<a class="forme-grid" href="#/forme">
-    <div class="fg-h"><span>🌙 Cette nuit</span></div>
-    ${tile('sleepScore', sleep ? METRICS.sleepScore.fmt(sleep.v) : '—', sleep ? '' : wait)}
-    ${tile('sleepSecs', dur ? fmtHours(dur.v) : '—', dur ? '' : (sleep ? wait : ''))}
-    ${tile('hrv', hrv ? `${METRICS.hrv.fmt(hrv.v)}<span class="u"> ms</span>` : '—', hrv ? st.label : '', `st-${st.cls}`)}
-    <div class="fg-h"><span>📅 Hier</span></div>
-    ${tile('restingHR', rhr ? `${METRICS.restingHR.fmt(rhr.v)}<span class="u"> bpm</span>` : '—', rhrDelta == null ? '' : `${fmtDelta('restingHR', rhrDelta)} vs moy.`, trendClass('restingHR', rhrDelta), 'q')}
-    ${tile('steps', steps ? METRICS.steps.fmt(steps.v) : '—', '', '', 'q')}
-    ${tile('floorsClimbed', floors ? METRICS.floorsClimbed.fmt(floors.v) : '—', '', '', 'q')}
-    ${tile('vo2max', vo2 ? METRICS.vo2max.fmt(vo2.v) : '—', vo2Delta ? fmtDelta('vo2max', vo2Delta) : '', trendClass('vo2max', vo2Delta), 'q')}
+    <div class="fg-h"><span>🌙 Cette nuit</span><span class="fs-sum" aria-label="Bons, moyens, à surveiller">${sumUp}</span></div>
+    ${html(tiles.slice(0, 3))}
+    <div class="fg-h"><span>📅 Hier</span><span class="fs-note">écarts vs ta moyenne 4 sem.</span></div>
+    ${html(tiles.slice(3))}
   </a></div>`;
 }

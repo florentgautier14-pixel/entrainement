@@ -1017,3 +1017,36 @@ select { background: var(--surface-2); color: var(--text); border: 1px solid var
 .home-more > summary::-webkit-details-marker { display: none; }
 .home-more > summary::after { content: ' ▾'; }
 .home-more[open] > summary::after { content: ' ▴'; }
+
+/* ============ Carte Forme de l'accueil : scores colorés (v5.4) ============ */
+.forme-card { --lv-good: #3ecf8e; --lv-mid: #f5c451; --lv-bad: #ff6b6b; }
+.forme-grid { gap: 6px !important; }
+.forme-grid .ft {
+  position: relative; padding: 7px 8px 6px 10px; border-radius: 12px; overflow: hidden;
+  background: linear-gradient(160deg, var(--lv-bg, rgba(255,255,255,.04)), rgba(255,255,255,.015));
+  border: 1px solid var(--lv-border, var(--border));
+}
+.forme-grid .ft::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--lv, transparent); }
+.forme-grid .ft.lv-good { --lv: var(--lv-good); --lv-bg: rgba(62, 207, 142, .13); --lv-border: rgba(62, 207, 142, .22); }
+.forme-grid .ft.lv-mid { --lv: var(--lv-mid); --lv-bg: rgba(245, 196, 81, .13); --lv-border: rgba(245, 196, 81, .25); }
+.forme-grid .ft.lv-bad { --lv: var(--lv-bad); --lv-bg: rgba(255, 107, 107, .15); --lv-border: rgba(255, 107, 107, .3); }
+.forme-grid .ft-l { display: flex; align-items: center; gap: 4px; font-size: 12px !important; }
+.forme-grid .ft b { margin-top: 1px !important; line-height: 1.1; }
+.forme-grid .ft small { color: var(--lv, var(--muted)) !important; font-weight: 650; font-size: 11px !important; }
+.forme-grid .ft.lv-none small { color: var(--faint) !important; font-weight: 500; }
+.forme-grid .ft.q { padding-left: 8px; padding-right: 6px; }
+.forme-grid .ft.q b { font-size: clamp(17px, calc(2.4vh - 1px), 22px) !important; }
+.forme-grid .fg-h { margin: 2px 0 -2px !important; align-items: center; }
+.fs-sum { display: inline-flex; gap: 8px; }
+.fs-sum span { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
+.fs-sum i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.fs-good i { background: var(--lv-good); } .fs-mid i { background: var(--lv-mid); } .fs-bad i { background: var(--lv-bad); }
+.home.fit4 .forme-grid .ft small { display: block; }
+.home.fit5 .forme-grid .ft small { display: none; }
+.home.fit5 .forme-grid .ft { padding-top: 5px; padding-bottom: 5px; }
+.fs-note { font-size: 10.5px; color: var(--faint); font-weight: 500 !important; }
+.home.fit5 .fs-note { display: none; }
+/* Légende de la semaine prochaine (v5.4) : pastilles, retour à la ligne propre */
+.wn-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--muted); line-height: 1.3; }
+.wn-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.wn-legend .sc { font-size: 9.5px; padding: 0 4px; }

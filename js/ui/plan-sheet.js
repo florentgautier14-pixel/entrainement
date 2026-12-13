@@ -3,7 +3,7 @@ import { todayKey, mondayOf, addDays, fmtDayMonth, fmtDuration } from '../dates.
 import { parseTime } from '../strava/api.js';
 import {
   DISTANCES, getGoal, setGoal, phaseOf, weekTarget, qualityFor, goalPrediction,
-  resetFutureWeeks,
+  resetFutureWeeks, defaultPrepStart, defaultPeakKm, getBaseKm,
 } from '../plan.js';
 import { syncCoach } from '../coach-context.js';
 import { openSheet, toast, refresh, esc } from './components.js';
@@ -23,7 +23,7 @@ function weeksList(today) {
   const mon = mondayOf(today);
   const end = g && g.date >= today ? addDays(mondayOf(g.date), 7) : addDays(mon, 7 * 5);
   const rows = [];
-  for (let m = mon; m <= end && rows.length < 26; m = addDays(m, 7)) {
+  for (let m = mon; m <= end && rows.length < 32; m = addDays(m, 7)) {
     const t = weekTarget(m);
     const q = qualityFor(m);
     rows.push(`<div class="pl-week ${m === mon ? 'now' : ''}">
@@ -48,6 +48,7 @@ function goalSummary(today) {
     <b>🏁 ${esc(g.name || d.label)}</b>
     <span>${d.label} · ${fmtDayMonth(g.date)} ${g.date.slice(0, 4)}${left >= 0 ? ` · dans ${left} jours` : ' · passée'}</span>
     <span>${g.target ? `Temps visé <b>${fmtDuration(g.target)}</b>` : 'Pas de temps visé'}${pred ? ` · prédit aujourd'hui <b>${fmtDuration(pred)}</b>` : ''}</span>
+    <span>Prépa à partir du <b>${fmtDayMonth(g.start || defaultPrepStart(g))}</b> · pic à <b>~${g.peak || defaultPeakKm(g.dist)} km</b>/sem.</span>
   </div>`;
 }
 
@@ -78,14 +79,17 @@ function editGoal(sh) {
     <div class="field"><div class="fl-l">Date</div><input type="date" id="gDate" value="${g.date || ''}" min="${addDays(today, 7)}"></div>
     <div class="seg run">${Object.entries(DISTANCES).map(([k, d]) => `<button data-a="dist" data-v="${k}" class="${k === dist ? 'on' : ''}">${k === 'Semi' || k === 'Marathon' ? k : d.label}</button>`).join('')}</div>
     <div class="field"><div class="fl-l">Temps visé<small>Facultatif · mm:ss ou h:mm:ss</small></div><input type="text" inputmode="numeric" id="gTime" value="${g.target ? fmtDuration(g.target) : ''}" placeholder="1:22:00"></div>
+    <div class="field"><div class="fl-l">Début de la prépa<small>Avant : ton rythme habituel (entretien). Vide = ${DISTANCES[dist].prep} semaines avant la course</small></div><input type="date" id="gStart" value="${g.start || ''}"></div>
+    <div class="field"><div class="fl-l">Volume au pic<small>Km/semaine les plus grosses semaines · conseillé ~${defaultPeakKm(dist)} (ta référence ${getBaseKm().min}-${getBaseKm().max})</small></div><input type="number" id="gPeak" value="${g.peak || ''}" placeholder="${defaultPeakKm(dist)}" min="10" max="250" style="width:80px"></div>
     <div class="actions">
       ${getGoal() ? '<button class="btn" data-a="del">Supprimer</button>' : ''}
       <button class="btn primary" data-a="save">Enregistrer</button>
     </div>`;
   sh.set(form());
   // Les données saisies survivent au changement de distance.
-  const keep = () => ({ name: document.getElementById('gName').value, date: document.getElementById('gDate').value, time: document.getElementById('gTime').value });
-  const restore = (v) => { document.getElementById('gName').value = v.name; document.getElementById('gDate').value = v.date; document.getElementById('gTime').value = v.time; };
+  const $ = (id) => document.getElementById(id);
+  const keep = () => ({ name: $('gName').value, date: $('gDate').value, time: $('gTime').value, start: $('gStart').value, peak: $('gPeak').value });
+  const restore = (v) => { $('gName').value = v.name; $('gDate').value = v.date; $('gTime').value = v.time; $('gStart').value = v.start; $('gPeak').value = v.peak; };
 
   const apply = (msg) => {
     const n = resetFutureWeeks(today);
@@ -108,7 +112,10 @@ function editGoal(sh) {
       if (!v.date) return toast('Choisis la date de la course.');
       const t = v.time.trim() ? parseTime(v.time) : null;
       if (v.time.trim() && !t) return toast('Temps invalide (ex. 1:22:00)');
-      setGoal({ name: v.name.trim(), date: v.date, dist, target: t });
+      if (v.start && v.start >= v.date) return toast('La prépa doit commencer avant la course.');
+      const peak = v.peak ? Math.round(Number(v.peak)) : null;
+      if (v.peak && !(peak >= 10 && peak <= 250)) return toast('Volume au pic invalide (ex. 70).');
+      setGoal({ name: v.name.trim(), date: v.date, dist, target: t, start: v.start ? mondayOf(v.start) : null, peak });
       return apply('Objectif enregistré 🎯');
     }
   }, true);
