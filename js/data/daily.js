@@ -9,22 +9,22 @@ export const PHASES = [
     n: 1, from: 1, to: 3,
     title: 'Négatives',
     target: '3-5 tractions négatives',
-    detail: 'Monter sur un appui, descendre lentement en 3-5 s. + tractions australiennes.',
+    detail: 'Paumes vers toi, mains largeur d’épaules. Monter sur un appui, descendre lentement en 3-5 s. + tractions australiennes.',
     player: '3-5 négatives (descente 3-5 s)',
   },
   {
     n: 2, from: 4, to: 8,
     title: 'Premières strictes',
     target: 'viser 3-5 strictes',
-    detail: 'Par petites séries dans la journée, jamais à fond.',
+    detail: 'Paumes vers toi, mains largeur d’épaules. Par petites séries dans la journée, jamais à fond.',
     player: '3-5 strictes, sans aller à l’échec',
   },
   {
     n: 3, from: 9, to: Infinity,
     title: 'Volume',
     target: 'viser 8-10',
-    detail: 'Ajouter des reps progressivement.',
-    player: 'max propre, viser 8-10',
+    detail: 'Ajouter des reps progressivement. Une série sur trois paumes vers l’avant, mains largeur d’épaules (pas en Y).',
+    player: 'max propre, viser 8-10 (1 série sur 3 paumes vers l’avant)',
   },
 ];
 
