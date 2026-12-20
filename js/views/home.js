@@ -159,7 +159,7 @@ function routineCard(today) {
     <div class="rt-right">
       <button class="rt-push ${d.pushups ? 'on' : ''}" data-act="pushups" aria-pressed="${!!d.pushups}">
         <span class="rt-box">${d.pushups ? '✓' : ''}</span>
-        <span class="rt-txt"><b>${PUSHUPS} pompes</b><small>${d.pushups ? 'Fait' : 'Sous-maximal'}${pushTotal ? ` · <span class="rt-sum">${pushTotal.toLocaleString('fr-FR')} cumulées</span>` : ''}</small></span>
+        <span class="rt-txt"><b>${PUSHUPS} pompes</b>${pushTotal ? `<small><span class="rt-sum">${pushTotal.toLocaleString('fr-FR')} cumulées</span></small>` : ''}</span>
       </button>
       <div class="rt-pull ${pulls > 0 ? 'on' : ''}">
         <span class="rt-txt"><b>Tractions</b><small>Ph. ${ph.n} · ${lw ? `vise ${lw + 1}` : esc(ph.target)}</small></span>
