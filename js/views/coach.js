@@ -2,7 +2,7 @@
 import { fmtShort, fmtKm } from '../dates.js';
 import { isPaired, getServer, getInsights, fetchInsights, markInsightsSeen, requestReview, requestAnalyze, askCoach } from '../server.js';
 import { syncCoach } from '../coach-context.js';
-import { esc, refresh, toast } from '../ui/components.js';
+import { esc, refresh, toast, ICON_COACH } from '../ui/components.js';
 
 /** Mini rendu Markdown sûr (titres ##, puces -, gras **), texte échappé d'abord. */
 export function md(text) {
@@ -36,7 +36,7 @@ function insightCard(i) {
   }
   if (i.type === 'review') {
     return `<article class="card coach-review">
-      <div class="cr-head"><span>🧠</span><div><b>${esc(i.title)}</b><small>${fmtShort(i.date)}</small></div></div>
+      <div class="cr-head"><span class="cr-ico">${ICON_COACH}</span><div><b>${esc(i.title)}</b><small>${fmtShort(i.date)}</small></div></div>
       <p class="cr-headline">${esc(i.headline)}</p>
       <div class="md">${md(i.body)}</div>
     </article>`;
@@ -69,7 +69,7 @@ export function render(el) {
   el.innerHTML = `
     <div class="wk-head">
       <a class="icon-btn" href="#/" aria-label="Retour">‹</a>
-      <div class="wk-title"><b>Coach</b><small>Analyses par Claude</small></div>
+      <div class="wk-title"><h1 class="brand">Coach Claudia</h1><small>Analyses par Claude</small></div>
       ${isPaired() ? '<button class="icon-btn" data-act="reload" aria-label="Actualiser">↻</button>' : '<span style="width:42px"></span>'}
     </div>
     ${isPaired() && !getServer().claudeApi ? `<p class="hint" style="margin:0 4px 12px">🧠 Analyses rédigées par ta routine Claude (abonnement), deux fois par jour, et bilan chaque dimanche soir. Une notification arrive à chaque nouvelle analyse.</p>` : ''}
@@ -78,7 +78,7 @@ export function render(el) {
         <button class="btn" data-act="review" ${busy ? 'disabled' : ''}>${busy === 'review' ? '⏳ Bilan en cours…' : '🧠 Bilan maintenant'}</button>
         <button class="btn" data-act="analyze" ${busy ? 'disabled' : ''}>${busy === 'analyze' ? '⏳ Analyse…' : '🏃 Dernière sortie'}</button>
       </div>` : isPaired() ? '' : `
-      <a class="card connect-card" href="#/reglages"><div class="sess-ico">🧠</div><div class="sess-main"><b>Relie le serveur</b><div class="sess-detail">Réglages → Serveur : analyses de Claude après chaque sortie, bilan du dimanche, notifications.</div></div></a>`}
+      <a class="card connect-card" href="#/reglages"><div class="sess-ico" style="color:var(--gold)">${ICON_COACH}</div><div class="sess-main"><b>Relie le serveur</b><div class="sess-detail">Réglages → Serveur : analyses de Claude après chaque sortie, bilan du dimanche, notifications.</div></div></a>`}
     ${isPaired() && getServer().claudeApi ? `
       <div class="card ask-card">
         <textarea id="askQ" rows="2" placeholder="Pose une question au coach : « Je cours un trail dimanche, j'adapte comment ma semaine ? »">${esc(draft)}</textarea>
@@ -88,7 +88,7 @@ export function render(el) {
     ${reviews[0] ? `<h2 class="section-title">Dernier bilan</h2>${insightCard(reviews[0])}` : ''}
     ${acts.length ? `<h2 class="section-title">Sorties analysées</h2>${acts.slice(0, 20).map(insightCard).join('')}` : ''}
     ${reviews.length > 1 ? `<h2 class="section-title">Bilans précédents</h2>${reviews.slice(1, 6).map(insightCard).join('')}` : ''}
-    ${!list.length && isPaired() ? '<div class="card placeholder"><div class="big">🧠</div><p>Pas encore d’analyse. Ta prochaine sortie sera analysée automatiquement, et le bilan arrive chaque dimanche soir.</p></div>' : ''}
+    ${!list.length && isPaired() ? '<div class="card placeholder"><div class="big">🏃</div><p>Pas encore d’analyse. Ta prochaine sortie sera analysée automatiquement, et le bilan arrive chaque dimanche soir.</p></div>' : ''}
   `;
 
   el.addEventListener('click', async (e) => {

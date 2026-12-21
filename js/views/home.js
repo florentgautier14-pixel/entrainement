@@ -8,7 +8,7 @@ import { weekTarget } from '../plan.js';
 import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
-import { esc, refresh, haptic, toast, openSheet, ICON_GEAR } from '../ui/components.js';
+import { esc, refresh, haptic, toast, openSheet, sessionIcon, ICON_GEAR, ICON_REST, ICON_FLAME, ICON_COACH } from '../ui/components.js';
 import { doneFlow, openActions, openAdd, openFeel } from '../ui/session-sheet.js';
 import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
@@ -51,7 +51,7 @@ function sessionRow(s) {
   }
 
   return `<div class="trow ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}">
-    <span class="tr-ico">${isRun ? '🏃' : '💪'}</span>
+    <span class="tr-ico">${sessionIcon(s.kind)}</span>
     <div class="tr-main" data-act="menu">
       <div class="tr-title">${esc(s.title)}</div>
       <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}${feelChip}</div>
@@ -65,7 +65,7 @@ function todayCard(today, sessions) {
   if (!sessions.length) {
     const sat = weekday(today) === 6;
     return `<div class="card today"><div class="trow rest">
-      <span class="tr-ico">😌</span>
+      <span class="tr-ico">${ICON_REST}</span>
       <div class="tr-main"><div class="tr-title">Repos</div><div class="tr-meta">${sat ? 'Rien au programme (famille)' : 'Rien de prévu'}</div></div>
       <button class="tr-btn" data-act="add" aria-label="Ajouter une séance">＋</button>
     </div></div>`;
@@ -294,7 +294,7 @@ function openDay(k) {
   if (!ss.length) return openAdd(k);
   const html = `<h3>${fmtShort(k)}</h3>
     <div class="sub">Choisis la séance</div>
-    ${ss.map((s) => `<button class="opt" data-a="pick" data-id="${s.id}"><span class="oi">${s.kind === 'run' ? '🏃' : '💪'}</span><span>${esc(s.title)}<small class="muted" style="display:block;font-weight:400;font-size:13px">${esc(s.detail)}</small></span></button>`).join('')}
+    ${ss.map((s) => `<button class="opt" data-a="pick" data-id="${s.id}"><span class="oi ${s.kind}">${sessionIcon(s.kind)}</span><span>${esc(s.title)}<small class="muted" style="display:block;font-weight:400;font-size:13px">${esc(s.detail)}</small></span></button>`).join('')}
     <button class="opt" data-a="add"><span class="oi">＋</span>Ajouter une séance</button>`;
   openSheet(html, (a, el, sh) => {
     sh.close();
@@ -353,10 +353,13 @@ export function render(el) {
   const simple = getMeta('homeSimple', false);
   el.innerHTML = `<div class="home ${simple ? 'simple' : ''}">
     <header class="topbar">
-      <div class="date">${fmtShort(today)}</div>
+      <div>
+        <h1 class="brand">Coach Claudia</h1>
+        <div class="date">${fmtShort(today)}</div>
+      </div>
       <div class="top-right">
-        <span class="streak-pill">🔥 ${count}</span>
-        <a class="icon-btn coach-btn" href="#/coach" aria-label="Coach">🧠${unreadInsights() ? '<i class="dot"></i>' : ''}</a>
+        <span class="streak-pill" aria-label="Série de ${count} j">${ICON_FLAME}${count}</span>
+        <a class="icon-btn coach-btn" href="#/coach" aria-label="Analyses du coach">${ICON_COACH}${unreadInsights() ? '<i class="dot"></i>' : ''}</a>
         <a class="icon-btn" href="#/reglages" aria-label="Réglages">${ICON_GEAR}</a>
       </div>
     </header>
@@ -392,6 +395,8 @@ export function render(el) {
     if (over() > 0) home.classList.add('fit4');
     if (over() > 0) home.classList.add('fit5');
     if (over() > 0) home.classList.add('fit6');
+    // Même tassé au maximum ça déborde : autant défiler un peu et rester lisible (v6).
+    if (over() > 0) home.classList.remove('fit1', 'fit2', 'fit3', 'fit4', 'fit5', 'fit6');
   };
   requestAnimationFrame(fit);
   setTimeout(fit, 60);

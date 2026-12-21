@@ -14,9 +14,9 @@ function draw(mon, today) {
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   const bg = g.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#171a21'); bg.addColorStop(1, '#0e1014');
+  bg.addColorStop(0, '#3a2047'); bg.addColorStop(1, '#150d1c');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const font = (w, s) => `${w} ${s}px system-ui, -apple-system, Roboto, sans-serif`;
+  const font = (w, s) => `${w} ${s}px Figtree, system-ui, -apple-system, Roboto, sans-serif`;
 
   const days = weekKeys(mon).map((k) => {
     const ss = sessionsOn(k).filter((s) => s.status === 'done');
@@ -34,14 +34,14 @@ function draw(mon, today) {
   const routine = days.filter((d) => d.routine).length;
   const t = weekTarget(mon);
 
-  g.fillStyle = '#9aa3b2'; g.font = font(600, 40);
+  g.fillStyle = '#bdadc6'; g.font = font(600, 40);
   g.fillText(`Semaine du ${fmtWeekRange(mon)}`, 80, 120);
-  g.fillStyle = '#eef0f4'; g.font = font(800, 200);
+  g.fillStyle = '#f8f1f4'; g.font = font(800, 200);
   g.fillText(fmtKm(km), 80, 330);
   const w = g.measureText(fmtKm(km)).width;
-  g.font = font(700, 64); g.fillStyle = '#4da3ff';
+  g.font = font(700, 64); g.fillStyle = '#62aef5';
   g.fillText('km', 100 + w, 330);
-  g.font = font(600, 40); g.fillStyle = '#9aa3b2';
+  g.font = font(600, 40); g.fillStyle = '#bdadc6';
   g.fillText(`${t.phase.icon} ${t.phase.label} · objectif ${t.min}-${t.max} km`, 80, 400);
 
   // Barres par jour
@@ -49,23 +49,23 @@ function draw(mon, today) {
   const bw = 100; const gap = 31; const x0 = 80; const base = 800; const hMax = 300;
   days.forEach((d, i) => {
     const x = x0 + i * (bw + gap);
-    g.fillStyle = '#20242d';
+    g.fillStyle = '#32243f';
     g.beginPath(); g.roundRect(x, base - hMax, bw, hMax, 18); g.fill();
     if (d.km) {
       const h = Math.max(24, (d.km / max) * hMax);
-      g.fillStyle = d.q ? '#ff9f43' : '#4da3ff';
+      g.fillStyle = d.q ? '#f4ad4c' : '#62aef5';
       g.beginPath(); g.roundRect(x, base - h, bw, h, 18); g.fill();
-      g.fillStyle = '#eef0f4'; g.font = font(700, 34); g.textAlign = 'center';
+      g.fillStyle = '#f8f1f4'; g.font = font(700, 34); g.textAlign = 'center';
       g.fillText(fmtKm(d.km), x + bw / 2, base - h - 14);
     }
-    g.textAlign = 'center'; g.fillStyle = d.k === today ? '#ff9f43' : '#9aa3b2'; g.font = font(700, 36);
+    g.textAlign = 'center'; g.fillStyle = d.k === today ? '#f4ad4c' : '#bdadc6'; g.font = font(700, 36);
     g.fillText(JOURS[i].slice(0, 1), x + bw / 2, base + 50);
     g.font = font(400, 34);
     g.fillText(`${d.renfo ? '💪' : ''}${d.routine ? '🔥' : ''}`, x + bw / 2, base + 100);
     g.textAlign = 'left';
   });
 
-  g.font = font(700, 40); g.fillStyle = '#eef0f4';
+  g.font = font(700, 40); g.fillStyle = '#f8f1f4';
   const streak = currentStreak(today).count;
   g.fillText(`🏃 ${runs} sortie${runs > 1 ? 's' : ''}   💪 ${renfos} renfo${renfos > 1 ? 's' : ''}   🔥 ${routine}/7 routine${streak > 1 ? ` · série ${streak} j` : ''}`, 80, 1000);
   return c;
