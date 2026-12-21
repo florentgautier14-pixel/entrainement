@@ -1,6 +1,6 @@
-/* ============ Polices (hébergées ici pour marcher hors-ligne, licence OFL) ============ */
+/* ============ Polices (hébergées ici pour marcher hors-ligne, licences dans fonts/LICENCES.txt) ============ */
 @font-face { font-family: "Figtree"; src: url(../fonts/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
-@font-face { font-family: "Great Vibes"; src: url(../fonts/great-vibes.woff2) format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Yellowtail"; src: url(../fonts/yellowtail.woff2) format("woff2"); font-weight: 400; font-display: block; }
 
 /* ============ Thème « aubergine et or » (v6) ============ */
 :root {
@@ -21,7 +21,7 @@
   --mid: #f2d160;      --mid-rgb: 242, 209, 96;
 
   --font: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --script: "Great Vibes", "Snell Roundhand", "Apple Chancery", cursive;
+  --script: "Yellowtail", "Brush Script MT", cursive;
   --radius: 20px;
   --tabbar-h: 62px;
   color-scheme: dark;
@@ -1057,7 +1057,7 @@ body::before {
 }
 .brand { font: 400 38px/1 var(--script); color: var(--gold); white-space: nowrap; }
 .topbar .brand { font-size: clamp(33px, 9.4vw, 40px); margin: 0; padding: 4px 0 0 2px; }
-.topbar .date, .home .date { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); margin: -2px 0 0 4px; line-height: 1.2; }
+.topbar .date, .home .date { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); margin: 1px 0 0 4px; line-height: 1.2; }
 .home .topbar { min-height: 56px; }
 .wk-title .brand { font-size: 38px; }
 .top-right { gap: 7px; }

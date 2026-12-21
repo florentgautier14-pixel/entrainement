@@ -11,7 +11,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './css/app.css',
   './fonts/figtree.woff2',
-  './fonts/great-vibes.woff2',
+  './fonts/yellowtail.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
