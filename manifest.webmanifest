@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0e1014",
-  "theme_color": "#0e1014",
+  "background_color": "#150d1c",
+  "theme_color": "#150d1c",
   "shortcuts": [
     { "name": "Renfo du jour", "short_name": "Renfo", "url": "./#/renfo/jour", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Journal", "short_name": "Journal", "url": "./#/journal", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },

@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v5.5.1';
+const VERSION = 'v6.0';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -10,6 +10,8 @@ const ASSETS = [
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
+  './fonts/figtree.woff2',
+  './fonts/great-vibes.woff2',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

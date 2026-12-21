@@ -7,7 +7,7 @@ import { weekTarget } from '../plan.js';
 import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { shareWeek } from '../ui/share.js';
 import { dayValidated } from '../streak.js';
-import { esc, refresh, haptic, toast } from '../ui/components.js';
+import { esc, refresh, haptic, toast, sessionIcon, ICON_FLAME } from '../ui/components.js';
 import { openActions, openAdd, doneFlow } from '../ui/session-sheet.js';
 
 let weekMon = null; // semaine affichée (gardée entre deux rendus)
@@ -23,7 +23,7 @@ function row(s) {
   if (s.stravaId) meta.push('Strava ✓');
   if (s.date !== s.origDate && s.status !== 'cancelled') meta.push(`décalée du ${fmtShort(s.origDate)}`);
   return `<div class="row ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}" data-drag>
-    <span class="r-ico">${s.kind === 'run' ? '🏃' : '💪'}</span>
+    <span class="r-ico">${sessionIcon(s.kind)}</span>
     <div class="r-main"><div class="r-title">${s.quality ? `<i class="sc run q">${esc(s.code || 'Q')}</i> ` : ''}${esc(s.title)}</div><div class="r-meta">${meta.filter(Boolean).join(' · ')}</div>${s.quality && s.status === 'planned' ? `<div class="r-q">${esc(s.detail)}</div>` : ''}</div>
     ${s.status === 'cancelled' ? '' : `<button class="r-check" data-act="toggle" aria-label="Cocher">✓</button>`}
   </div>`;
@@ -38,7 +38,7 @@ function dayCard(k, today) {
       <span class="dn">${JOURS_LONG[wd]}</span><span class="dd">${d.getDate()}</span>
       ${k === today ? '<span class="tag c run">aujourd’hui</span>' : ''}
       <span class="sp"></span>
-      <span class="fl ${dayValidated(k) ? 'on' : ''}" title="Routine pompes + tractions">🔥</span>
+      <span class="fl ${dayValidated(k) ? 'on' : ''}" title="Routine pompes + tractions">${ICON_FLAME}</span>
       <button class="add-btn" data-act="add" aria-label="Ajouter une séance">＋</button>
     </div>
     ${ss.length ? ss.map(row).join('') : `<div class="rest-line">${wd === 5 ? 'Repos (famille)' : 'Repos'}</div>`}
