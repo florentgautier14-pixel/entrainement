@@ -1102,7 +1102,7 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .rt-pull, .rt-push { border-radius: 14px; }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 .home .ready-card.big { margin-top: 10px; }
-@media (max-width: 385px) { .forme-grid .ft.q .ft-l { font-size: 10.5px !important; gap: 2px; letter-spacing: -.01em; } }
+@media (max-width: 405px) { .forme-grid .ft.q .ft-l { font-size: 11px !important; gap: 2px; letter-spacing: -.01em; } }
 /* Le bloc tractions garde son objectif lisible sur les grands téléphones */
 .stepper.sm { gap: 0; }
 .stepper.sm button { width: 36px; }
