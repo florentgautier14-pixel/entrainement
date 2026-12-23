@@ -1107,3 +1107,10 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .stepper.sm { gap: 0; }
 .stepper.sm button { width: 36px; }
 .rt { gap: 12px; grid-template-columns: clamp(92px, calc(18vh - 45px), 110px) 1fr; }
+
+/* Journal : routine d'un jour passé, modifiable (v6.1) */
+.j-rt { display: grid; gap: 8px; }
+.j-rt .rt-push, .j-rt .rt-pull { width: 100%; min-height: 58px; padding: 6px 12px; }
+.j-rt .stepper.sm button { width: 44px; height: 44px; }
+.j-rt-msg { min-height: 18px; font-size: 13px; color: var(--muted); }
+.j-rt-msg.ok { color: var(--done); font-weight: 650; }

@@ -60,6 +60,29 @@ for (const sel of ['[data-act="plan"]', '[data-act="ready"]']) {
   if (await page.locator(sel).count()) { await page.locator(sel).first().click(); await page.waitForTimeout(300); await page.keyboard.press('Escape'); }
 }
 
+// Journal : compléter la routine d'hier (oubli de saisie) la valide et l'enregistre.
+await page.goto('http://localhost:8080/#/journal');
+await page.waitForTimeout(500);
+const hier = await page.evaluate(async () => {
+  const { todayKey, addDays } = await import('./js/dates.js');
+  return addDays(todayKey(), -1);
+});
+if (!(await page.locator(`#cal [data-day="${hier}"]`).count())) await page.locator('[data-act="prev"]').click();
+await page.locator(`#cal [data-day="${hier}"]`).click();
+await page.locator('.sheet [data-a="push"]').click();
+if (!/au moins 1 traction/.test(await page.locator('.j-rt-msg').innerText())) errors.push('Journal : le manque de traction n’est pas signalé');
+for (let n = 0; n < 8; n++) await page.locator('.sheet [data-a="pull+"]').click();
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await page.waitForTimeout(300);
+await page.reload();
+await page.waitForTimeout(800);
+const saved = await page.evaluate(async (k) => {
+  const s = await import('./js/streak.js');
+  const { todayKey } = await import('./js/dates.js');
+  return { ...s.getDaily(k), count: s.currentStreak(todayKey()).count };
+}, hier);
+if (!saved.pushups || saved.pullups !== 8 || saved.count !== 1) errors.push(`Journal : routine d’hier mal enregistrée ${JSON.stringify(saved)}`);
+
 await browser.close();
 server.close();
 if (errors.length) {
