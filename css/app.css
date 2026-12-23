@@ -941,6 +941,10 @@ textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: v
 .goal-box { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; color: var(--muted); }
 .goal-box > b { color: var(--text); font-size: 16px; }
 .goal-box span b { color: var(--text); }
+.pl-races { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.pl-races button { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 14px; color: var(--muted); }
+.pl-races button b { color: var(--text); }
+.pl-races .add { background: none; padding: 4px 12px; font-weight: 600; }
 .phase-now { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 4px 10px; margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
 .phase-now b { color: var(--text); font-size: 14px; }
 .phase-now.flame { --c: var(--flame); } .phase-now.run { --c: var(--run); } .phase-now.renfo { --c: var(--renfo); } .phase-now.done { --c: var(--done); }

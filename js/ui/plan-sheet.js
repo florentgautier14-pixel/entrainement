@@ -4,6 +4,7 @@ import { parseTime } from '../strava/api.js';
 import {
   DISTANCES, getGoal, setGoal, phaseOf, weekTarget, qualityFor, goalPrediction,
   resetFutureWeeks, defaultPrepStart, defaultPeakKm, getBaseKm,
+  getRaces, setRaces, weeksAround, TEST_DISTANCES,
 } from '../plan.js';
 import { syncCoach } from '../coach-context.js';
 import { openSheet, toast, refresh, esc } from './components.js';
@@ -14,7 +15,8 @@ const daysTo = (k, today) => Math.round((Date.parse(k) - Date.parse(today)) / 86
 export function phaseChip(mon, today = todayKey()) {
   const p = phaseOf(mon);
   const g = getGoal();
-  const left = g && g.date >= today ? daysTo(g.date, today) : null;
+  const next = p.race && p.race.date >= today ? p.race : g; // semaine d'une course test : compte à rebours vers elle
+  const left = next && next.date >= today ? daysTo(next.date, today) : null;
   return `<button class="phase-chip ${p.color}" data-act="plan">${p.icon} ${p.label}${left != null ? ` · J-${left}` : ''}</button>`;
 }
 
@@ -30,7 +32,7 @@ function weeksList(today) {
       <span class="pw-d">${fmtDayMonth(m)}</span>
       <span class="pw-ph ${t.phase.color}">${t.phase.icon} ${t.phase.label}</span>
       <span class="pw-km">${t.min}-${t.max} km</span>
-      <span class="pw-q">${q ? esc(q.title) : '—'}</span>
+      <span class="pw-q">${t.phase.race ? esc(t.phase.race.name) : q ? esc(q.title) : '—'}</span>
     </div>`);
   }
   return rows.join('');
@@ -52,20 +54,31 @@ function goalSummary(today) {
   </div>`;
 }
 
+function racesList(today) {
+  const list = getRaces().filter((r) => r.date >= today);
+  return `<div class="pl-races">${list.map((r) => `<button data-a="race" data-id="${esc(r.id)}">
+      <b>🏁 ${esc(r.name)}</b>
+      <span>Course test · ${DISTANCES[r.dist].label} · ${fmtDayMonth(r.date)} ${r.date.slice(0, 4)} · dans ${daysTo(r.date, today)} jours</span>
+    </button>`).join('')}
+    <button data-a="race" class="add">＋ Ajouter une course test</button></div>`;
+}
+
 export function openPlan() {
   const today = todayKey();
   const p = phaseOf(mondayOf(today));
   const html = () => `<h3>Mon plan</h3>
     ${goalSummary(today)}
+    ${racesList(today)}
     <div class="phase-now ${p.color}"><b>${p.icon} Cette semaine : ${p.label}</b><span>${esc(p.text)}</span></div>
     <div class="pl-weeks">${weeksList(today)}</div>
     <div class="actions">
       <button class="btn" data-a="edit">${getGoal() ? '✏️ Modifier l’objectif' : '＋ Ajouter un objectif'}</button>
       <a class="btn" href="#/reglages" data-a="close">Semaine type ›</a>
     </div>`;
-  openSheet(html(), (a, _el, sh) => {
+  openSheet(html(), (a, el, sh) => {
     if (a === 'close') return sh.close();
     if (a === 'edit') return editGoal(sh);
+    if (a === 'race') return editRace(sh, getRaces().find((r) => r.id === el.dataset.id));
   });
 }
 
@@ -121,3 +134,43 @@ function editGoal(sh) {
   }, true);
 }
 
+/** Ajout ou modification d'une course test (une course pendant la prépa). */
+function editRace(sh, old) {
+  const today = todayKey();
+  const r = old || { name: '', date: '', dist: '10K', note: '' };
+  sh.set(`<h3>Course test</h3>
+    <div class="sub">Semaine allégée avant, quelques jours faciles après, sans toucher à l'objectif principal.</div>
+    <div class="field"><div class="fl-l">Nom</div><input type="text" id="rName" value="${esc(r.name)}" placeholder="Ex. 10 km de Caen"></div>
+    <div class="field"><div class="fl-l">Date</div><input type="date" id="rDate" value="${r.date}" min="${today}"></div>
+    <div class="field"><div class="fl-l">Distance</div><select id="rDist">${TEST_DISTANCES.map((k) => `<option value="${k}" ${k === r.dist ? 'selected' : ''}>${DISTANCES[k].label}</option>`).join('')}</select></div>
+    <div class="field"><div class="fl-l">Note<small>Facultatif</small></div><input type="text" id="rNote" value="${esc(r.note || '')}" placeholder="Départ, dénivelé…"></div>
+    <div class="actions">
+      ${old ? '<button class="btn" data-a="rdel">Supprimer</button>' : ''}
+      <button class="btn primary" data-a="rsave">Enregistrer</button>
+    </div>`);
+  const others = getRaces().filter((x) => !old || x.id !== old.id);
+  const apply = (list, dates, msg) => {
+    setRaces(list);
+    const n = resetFutureWeeks(today, dates.flatMap(weeksAround));
+    syncCoach({ force: true });
+    sh.close();
+    refresh();
+    toast(`${msg}${n ? ' · semaines autour recalculées' : ''}`);
+  };
+  document.querySelector('.sheet-body').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    e.stopImmediatePropagation();
+    if (b.dataset.a === 'rdel') return apply(others, [old.date], 'Course supprimée');
+    if (b.dataset.a !== 'rsave') return;
+    const val = (id) => document.getElementById(id).value.trim();
+    const date = val('rDate');
+    const g = getGoal();
+    if (!date || date < today) return toast('Choisis une date à venir.');
+    if (g && g.date === date) return toast('C’est déjà la date de ton objectif.');
+    if (others.some((x) => x.date === date)) return toast('Il y a déjà une course ce jour-là.');
+    const dist = val('rDist');
+    const race = { id: r.id || String(Date.now()), name: val('rName') || DISTANCES[dist].label, date, dist, note: val('rNote') };
+    apply([...others, race], old ? [old.date, date] : [date], 'Course enregistrée 🏁');
+  }, true);
+}

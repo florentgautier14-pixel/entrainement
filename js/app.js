@@ -12,7 +12,7 @@ import * as perfs from './views/perfs.js';
 import * as forme from './views/forme.js';
 import * as coach from './views/coach.js';
 import { syncCoach } from './coach-context.js';
-import { resetFutureWeeks } from './plan.js';
+import { resetFutureWeeks, getRaces, setRaces, weeksAround } from './plan.js';
 import { refreshWeather, weatherOutdated } from './weather.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
@@ -163,6 +163,7 @@ async function boot() {
   }
   if (!getMeta('startWeek')) {
     const t = todayKey();
+    setMeta('planRev', 3); // nouvelle installation : rien à migrer
     setMeta('startWeek', mondayOf(t));
     setMeta('pullStart', t);
     setMeta('installedAt', t);
@@ -171,6 +172,13 @@ async function boot() {
   if (getMeta('planRev', 0) < 2) {
     resetFutureWeeks();
     setMeta('planRev', 2);
+  }
+  // v6.2 : courses test pendant la prépa ; la première est ajoutée d'office.
+  if (getMeta('planRev', 0) < 3) {
+    const race = { id: 'cote112-2027', name: 'Côte 112 (Esquay)', date: '2027-04-04', dist: '10K', note: 'course nature, ~100 m D+, à l’effort plutôt qu’au chrono' };
+    if (!getRaces().some((r) => r.date === race.date)) setRaces([...getRaces(), race]);
+    resetFutureWeeks(todayKey(), weeksAround(race.date));
+    setMeta('planRev', 3);
   }
   // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
   const callback = handleCallback();
