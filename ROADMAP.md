@@ -84,13 +84,17 @@
 
 - [x] Courses test pendant la prépa (Mon plan) : semaine allégée avant, jours faciles après, séance de qualité repoussée. La côte 112 à Esquay (4 avril 2027) est ajoutée d'office.
 
+## Fait en v6.2.1
+
+- [x] Rappel du coucher envoyé 10 min avant (au lieu de 30), avec l'heure à laquelle dormir pour viser un score ≥ 90.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).
 
 ## À décider
 
-- Notifications (coucher − 30 min, nouvelle activité) + analyses Claude (activité, progression) :
+- Notifications (coucher − 10 min, nouvelle activité) + analyses Claude (activité, progression) :
   nécessite un petit serveur (Cloudflare Worker gratuit) et une clé API Claude.
 
 ## Retours de test (à traiter)

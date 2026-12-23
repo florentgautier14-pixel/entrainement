@@ -79,7 +79,7 @@ Dossier `worker/` : Cloudflare Worker (offre gratuite) déployé sur
 
 - Strava : jetons détenus par le serveur, webhook « nouvelle activité » → analyse par Claude
   (Opus 5.5, fallbacks serveur activés) → notification + écran Coach.
-- Coucher : soirs du dimanche au jeudi, notification 30 min avant l'heure conseillée.
+- Coucher : soirs du dimanche au jeudi, notification 10 min avant l'heure conseillée.
 - Bilan de progression par Claude chaque dimanche à 19h (ou bouton « Bilan maintenant »).
 - Notifications Web Push (VAPID + aes128gcm, sans service tiers).
 

@@ -37,11 +37,11 @@ function serverSection() {
     <div class="fl-l">✅ Serveur relié<small>${esc(s.url)}</small></div>
     <div class="srv-status" id="srvStatus">Vérification du serveur…</div>
     ${s.lastError ? `<p class="hint warn">⚠️ ${esc(s.lastError)}</p>` : ''}
-    <div class="field"><div class="fl-l">Notifications<small>${s.push ? 'Activées sur ce téléphone' : 'Coucher − 30 min, renfo du matin, analyse de chaque sortie, bilan du dimanche'}</small></div>
+    <div class="field"><div class="fl-l">Notifications<small>${s.push ? 'Activées sur ce téléphone' : 'Coucher − 10 min, renfo du matin, analyse de chaque sortie, bilan du dimanche'}</small></div>
       ${s.push ? '<button class="btn small" data-act="srv-test">Tester</button>' : '<button class="btn small flame" data-act="srv-push">Activer</button>'}</div>
     <div class="field"><div class="fl-l">Strava via le serveur<small>${st.viaServer ? 'Oui : analyses automatiques actives' : 'Nécessaire pour analyser chaque sortie'}</small></div>
       ${st.viaServer ? '<span class="tag ok">✓</span>' : '<button class="btn small flame" data-act="srv-strava">Relier</button>'}</div>
-    <div class="field"><div class="fl-l">Rappel de coucher<small>Soirs du dimanche au jeudi, 30 min avant</small></div>
+    <div class="field"><div class="fl-l">Rappel de coucher<small>Soirs du dimanche au jeudi, 10 min avant, avec l'heure où dormir pour viser ≥ 90</small></div>
       <div class="seg renfo" style="margin:0;min-width:130px">
         <button data-act="srv-bed" data-v="1" class="${bed ? 'on' : ''}">Oui</button>
         <button data-act="srv-bed" data-v="0" class="${!bed ? 'on' : ''}">Non</button>
