@@ -11,7 +11,7 @@ import { fmtHours } from './stats.js';
 
 export const TARGET_SCORE = 90;
 export const FALL_ASLEEP_MIN = 15;
-export const NOTIFY_BEFORE_MIN = 30;
+export const NOTIFY_BEFORE_MIN = 10;
 const MIN_SECS = 7 * 3600;
 const MAX_SECS = 9.5 * 3600;
 const DEFAULT_SECS = 8.25 * 3600;

@@ -1,6 +1,6 @@
 // Serveur Cloudflare de l'appli « Mon entraînement ».
 //  - Strava : jetons détenus ici, webhook « nouvelle activité » → analyse par Claude + notification.
-//  - Coucher : les soirs de semaine, notification 30 min avant l'heure conseillée.
+//  - Coucher : les soirs de semaine, notification 10 min avant l'heure conseillée.
 //  - Renfo : chaque matin de séance, notification à l'heure choisie (6h45 par défaut).
 //  - Coach : bilan de progression chaque dimanche soir (ou à la demande).
 //  - Notifications Web Push vers le téléphone.
@@ -176,6 +176,9 @@ async function review(env) {
 
 // ---------- Tâche planifiée (toutes les 5 min) ----------
 
+const FALL_ASLEEP_MIN = 15; // temps d'endormissement (même valeur que l'appli)
+const BED_NOTICE_MIN = 10; // la notification part 10 min avant l'heure du coucher
+
 async function bedtimeTick(env, now) {
   if (![7, 1, 2, 3, 4].includes(now.wd)) return; // soirs du dimanche au jeudi
   const ctx = (await env.KV.get('ctx', 'json')) || {};
@@ -187,15 +190,16 @@ async function bedtimeTick(env, now) {
     const rows = await wellness(env, addDays(now.date, -180), now.date);
     const secs = targetSleepSecs(rows);
     const [h, m] = (ctx.wakeTime || '06:45').split(':').map(Number);
-    const bedMins = h * 60 + m - secs / 60 - 15;
-    plan = { bedMins, notifyMins: bedMins - 30, sleep: fmtHours(secs), wake: fmtClock(h * 60 + m), sent: false };
+    const bedMins = h * 60 + m - secs / 60 - FALL_ASLEEP_MIN;
+    plan = { bedMins, sleep: fmtHours(secs), wake: fmtClock(h * 60 + m), sent: false };
     await env.KV.put(key, JSON.stringify(plan), { expirationTtl: 2 * DAY });
   }
-  const notify = ((plan.notifyMins % 1440) + 1440) % 1440;
-  if (!plan.sent && now.mins >= notify && now.mins < notify + 30) {
+  // Arrondi aux 5 min précédentes (rythme de la tâche planifiée) : jamais moins de 10 min de préavis.
+  const notify = ((Math.floor((plan.bedMins - BED_NOTICE_MIN) / 5) * 5) % 1440 + 1440) % 1440;
+  if (!plan.sent && now.mins >= notify && now.mins < notify + BED_NOTICE_MIN + FALL_ASLEEP_MIN) {
     const r = await sendPush(env, {
-      title: `🌙 Coucher à ${fmtClock(plan.bedMins)}`,
-      body: `Dans 30 min. Lever ${plan.wake}, ${plan.sleep} de sommeil pour viser un score ≥ 90.`,
+      title: `🌙 Dors à ${fmtClock(plan.bedMins + FALL_ASLEEP_MIN)} pour viser ≥ 90`,
+      body: `Au lit à ${fmtClock(plan.bedMins)}, le temps de t'endormir. Lever ${plan.wake}, soit ${plan.sleep} de sommeil.`,
       url: `${env.APP_URL}#/forme`,
       tag: key,
     });
