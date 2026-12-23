@@ -4,8 +4,9 @@
 import { state, getMeta } from '../db.js';
 import { todayKey, toKey, fromKey, addDays, weekday, mondayOf, fmtShort, fmtKm, fmtDuration, JOURS, MOIS } from '../dates.js';
 import { sessionsOn } from '../planner.js';
-import { isValidated } from '../streak.js';
-import { esc, openSheet } from '../ui/components.js';
+import { isValidated, currentStreak, getDaily, updateDaily } from '../streak.js';
+import { PUSHUPS } from '../data/daily.js';
+import { esc, openSheet, refresh, haptic } from '../ui/components.js';
 import { setWeek } from './week.js';
 import { yearCompareHtml, attachYearCompare, setYearSport } from './year-compare.js';
 import { trophies } from '../trophies.js';
@@ -73,7 +74,35 @@ function cell(k, info, today, inMonth) {
   </button>`;
 }
 
-function openDay(k, idx) {
+/** Pompes + tractions du jour, modifiables après coup (oubli de saisie). */
+function routineEditor(k, today) {
+  const d = getDaily(k);
+  const pulls = d.pullups || 0;
+  const { count } = currentStreak(today);
+  let msg = '';
+  if (isValidated(d)) msg = `✓ Jour validé · série en cours : ${count} jour${count > 1 ? 's' : ''}`;
+  else if (d.pushups) msg = 'Ajoute au moins 1 traction pour valider le jour';
+  else if (pulls) msg = 'Coche les pompes pour valider le jour';
+  return `<div class="grid-label">Routine</div>
+    <div class="j-rt">
+      <button class="rt-push ${d.pushups ? 'on' : ''}" data-a="push" aria-pressed="${!!d.pushups}">
+        <span class="rt-box">${d.pushups ? '✓' : ''}</span>
+        <span class="rt-txt"><b>${PUSHUPS} pompes</b></span>
+      </button>
+      <div class="rt-pull ${pulls ? 'on' : ''}">
+        <span class="rt-txt"><b>Tractions</b></span>
+        <div class="stepper sm">
+          <button data-a="pull-" aria-label="Moins une traction">−</button>
+          <span class="val">${pulls}</span>
+          <button data-a="pull+" aria-label="Plus une traction">+</button>
+        </div>
+      </div>
+      <small class="j-rt-msg ${isValidated(d) ? 'ok' : ''}" role="status">${msg}</small>
+    </div>`;
+}
+
+function dayHtml(k, idx) {
+  const today = todayKey();
   const info = dayInfo(k, idx);
   const lines = [];
   info.runs.forEach((s) => lines.push(`<div class="jr run"><span>🏃</span><div><b>${esc(s.title)}</b><small>${fmtKm(s.km)} km${s.stravaName && s.stravaName !== s.title ? ` · « ${esc(s.stravaName)} »` : ''}${s.stravaId ? ' · Strava ✓' : ''}</small></div></div>`));
@@ -82,18 +111,29 @@ function openDay(k, idx) {
     const log = state.logs.find((l) => l.date === k && l.letter === s.renfo);
     lines.push(`<div class="jr renfo"><span>💪</span><div><b>${esc(s.title)}</b><small>${log ? `Guidée · ${fmtDuration(log.durationSec)}` : 'Faite'}</small></div></div>`);
   });
-  if (info.daily && (info.daily.pushups || info.daily.pullups)) {
-    lines.push(`<div class="jr flame"><span>🔥</span><div><b>Routine${info.routine ? ' validée' : ''}</b><small>${info.daily.pushups ? '20 pompes ✓' : 'pompes —'} · ${info.daily.pullups || 0} traction${info.daily.pullups > 1 ? 's' : ''}</small></div></div>`);
-  }
   info.others.forEach((a) => lines.push(`<div class="jr other"><span>${SPORT_ICON[a.sport] || '•'}</span><div><b>${esc(a.name)}</b><small>${a.km ? `${fmtKm(a.km)} km · ` : ''}${fmtDuration(a.moving)} · hors course</small></div></div>`));
   info.planned.forEach((s) => lines.push(`<div class="jr planned"><span>${s.kind === 'run' ? '🏃' : '💪'}</span><div><b>${esc(s.title)}</b><small>${k < todayKey() ? 'prévue, non faite' : 'prévue'}</small></div></div>`));
 
-  const html = `
+  return `
     <h3>${fmtShort(k)}</h3>
     <div class="sub">${info.km ? `${fmtKm(info.km)} km de course` : 'Pas de course'}</div>
-    ${lines.length ? lines.join('') : '<p class="muted">Rien d’enregistré ce jour-là.</p>'}
+    ${lines.length ? lines.join('') : '<p class="muted">Aucune séance ce jour-là.</p>'}
+    ${k <= today ? routineEditor(k, today) : ''}
     <button class="btn full" data-a="week" style="margin-top:12px">Voir la semaine</button>`;
-  openSheet(html, (a, _el, sh) => {
+}
+
+function openDay(k, idx) {
+  openSheet(dayHtml(k, idx), (a, _el, sh) => {
+    if (a === 'push' || a === 'pull-' || a === 'pull+') {
+      const d = getDaily(k);
+      // Décocher les pompes annule aussi un jour complété depuis les réglages (filled).
+      if (a === 'push') updateDaily(k, d.pushups ? { pushups: false, filled: false } : { pushups: true });
+      else updateDaily(k, { pullups: Math.max(0, (d.pullups || 0) + (a === 'pull+' ? 1 : -1)) });
+      haptic(10);
+      sh.set(dayHtml(k, idx));
+      refresh();
+      return;
+    }
     if (a === 'week') {
       sh.close();
       setWeek(mondayOf(k));
@@ -253,7 +293,7 @@ export function render(el) {
     </div>
     ${extrasHtml(month, idx, today, days)}
     ${trophiesHtml(today)}
-    <p class="hint">Touche un jour pour le détail · glisse à gauche / droite pour changer de mois.</p>
+    <p class="hint">Touche un jour pour le détail ou compléter ta routine · glisse à gauche / droite pour changer de mois.</p>
   `;
 
   el.addEventListener('click', (e) => {
