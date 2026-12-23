@@ -6,7 +6,7 @@
 // et une semaine de récup juste après la course.
 // La phase change le volume visé et transforme le jour de qualité en vraie séance (allures perso).
 import { getMeta, setMeta, state, removeSession } from './db.js';
-import { todayKey, mondayOf, addDays, weekKeys, fmtDuration } from './dates.js';
+import { todayKey, mondayOf, addDays, weekKeys, diffDays, fmtDuration } from './dates.js';
 import { KM_TARGET, SUNDAY_VARIANTS } from './data/program.js';
 import { reference, paceTable, raceTime, vdot, fmtPace } from './paces.js';
 
@@ -24,6 +24,35 @@ export const DISTANCES = {
 /** { name, date: 'YYYY-MM-DD', dist: '10K'…, target: secondes | null, start?: lundi 'YYYY-MM-DD', peak?: km } */
 export const getGoal = () => getMeta('goal', null);
 export const setGoal = (g) => setMeta('goal', g);
+
+// ---------- Courses test (v6.2) ----------
+// Une course pendant la prépa : semaine allégée avant, quelques jours faciles après,
+// et la récup prévue juste avant est remplacée par cette semaine allégée.
+
+/** Jours faciles après une course test, selon la distance. */
+const EASY_AFTER = { '5K': 2, '10K': 3, Semi: 5 };
+export const TEST_DISTANCES = Object.keys(EASY_AFTER);
+
+/** [{ id, name, date: 'YYYY-MM-DD', dist: '5K' | '10K' | 'Semi', note? }], par date. */
+export const getRaces = () => getMeta('races', []);
+export const setRaces = (list) => setMeta('races', [...list].sort((a, b) => a.date.localeCompare(b.date)));
+
+/** Course test du jour (l'objectif principal passe avant). */
+export function raceOn(date) {
+  const g = getGoal();
+  return g && g.date === date ? null : getRaces().find((r) => r.date === date) || null;
+}
+
+const raceInWeek = (mon) => weekKeys(mon).map(raceOn).find(Boolean) || null;
+
+/** Course test courue dans les jours précédents, tant qu'il faut rester facile. */
+export const recoveringFrom = (date) => getRaces().find((r) => {
+  const n = diffDays(r.date, date);
+  return raceOn(r.date) && n > 0 && n <= EASY_AFTER[r.dist];
+}) || null;
+
+/** Semaines dont le contenu dépend d'une course test : la précédente, la sienne, la suivante. */
+export const weeksAround = (date) => [-7, 0, 7].map((n) => addDays(mondayOf(date), n));
 
 // ---------- Semaine type réglable ----------
 
@@ -63,6 +92,7 @@ export const PHASES = {
   foncier: { label: 'Foncier', icon: '🧱', color: 'run', vol: 1.05, text: 'Volume qui monte doucement, une séance de qualité légère (côtes, fartlek).' },
   specifique: { label: 'Spécifique', icon: '🎯', color: 'flame', vol: 1.15, text: "Une vraie séance à l'allure de course chaque semaine, sortie longue avec du rythme." },
   recup: { label: 'Récup', icon: '🛌', color: 'renfo', vol: 0.7, text: 'Semaine allégée pour assimiler : pas de qualité, footings courts.' },
+  test: { label: 'Course test', icon: '🏁', color: 'flame', vol: 0.75, text: 'Semaine allégée : footings courts, un petit rappel d’allure, et la course.' },
   affutage: { label: 'Affûtage', icon: '🪶', color: 'flame', vol: 0.7, text: 'Volume en baisse, un rappel d’allure : on arrive frais.' },
   course: { label: 'Semaine de course', icon: '🏁', color: 'flame', vol: 0.5, text: 'Footings courts, un petit rappel d’allure en début de semaine, et la course.' },
 };
@@ -89,8 +119,24 @@ export function defaultPeakKm(dist) {
   return d ? Math.round((getBaseKm().max * d.peak) / 5) * 5 : getBaseKm().max;
 }
 
-/** Phase d'une semaine (lundi) : { key, ...PHASES[key], weeksToRace, prepIdx, prepLen }. */
+/**
+ * Phase d'une semaine (lundi) : { key, ...PHASES[key], weeksToRace, prepIdx, prepLen }.
+ * race : course test de la semaine ; after : course test dont on récupère en début de semaine.
+ */
 export function phaseOf(mon) {
+  const p = goalPhase(mon);
+  const race = raceInWeek(mon);
+  // L'affûtage, la semaine de l'objectif et la récup qui suit gardent leur logique.
+  const free = p.key === 'entretien' || p.prepIdx != null;
+  if (race && free) return { ...p, key: 'test', ...PHASES.test, race };
+  const after = recoveringFrom(mon);
+  if (after && free && p.key !== 'recup') {
+    return { ...p, after, text: `${EASY_AFTER[after.dist]} jours faciles après la course, puis on reprend. ${p.text}` };
+  }
+  return p;
+}
+
+function goalPhase(mon) {
   const g = getGoal();
   if (!g || !g.date || !DISTANCES[g.dist]) return { key: 'entretien', ...PHASES.entretien, weeksToRace: null };
   const d = DISTANCES[g.dist];
@@ -106,7 +152,8 @@ export function phaseOf(mon) {
     idx = len - w;
     // Une semaine de récup toutes les 4 semaines, comptées depuis le début de la prépa.
     // Pas de récup juste avant l'affûtage (on arriverait trop frais trop tôt).
-    if ((idx + 1) % 4 === 0 && w - d.aff > 2) key = 'recup';
+    // Ni juste avant une course test : sa semaine allégée fait office de récup.
+    if ((idx + 1) % 4 === 0 && w - d.aff > 2 && !raceInWeek(addDays(mon, 7))) key = 'recup';
     else key = w - d.aff <= d.spec ? 'specifique' : 'foncier';
   }
   return { key, ...PHASES[key], weeksToRace: w >= 0 ? w : null, prepIdx: idx, prepLen: len };
@@ -123,7 +170,9 @@ export function weekTarget(mon) {
   const g = getGoal();
   const ratio = base.min / base.max;
   const range = (max) => ({ min: Math.round(max * ratio), max: Math.round(max), phase: p });
-  if (!g || !DISTANCES[g.dist] || p.key === 'entretien') return range(base.max * p.vol);
+  const cut = p.key === 'test' ? p.vol : p.after ? 0.85 : 1;
+  // Hors prépa (entretien, ou course test avant le début de la prépa).
+  if (!g || !DISTANCES[g.dist] || p.key === 'entretien' || (p.key === 'test' && p.prepIdx == null)) return range(base.max * cut);
   const d = DISTANCES[g.dist];
   const peak = Math.max(base.max, Number(g.peak) || defaultPeakKm(g.dist));
   const w = p.weeksToRace;
@@ -133,7 +182,7 @@ export function weekTarget(mon) {
   const build = Math.max(1, p.prepLen - d.aff - 4); // semaines pour monter jusqu'au pic
   const f = Math.min(1, (p.prepIdx + 1) / build);
   const vol = base.max + (peak - base.max) * f;
-  return { ...range(p.key === 'recup' ? vol * 0.7 : vol), ramp: f };
+  return { ...range(p.key === 'recup' ? vol * 0.7 : vol * cut), ramp: f };
 }
 
 // ---------- Allures ----------
@@ -198,9 +247,28 @@ const LIB = {
   ],
 };
 
+const TEST_PACE = { '5K': 'I', '10K': '10', Semi: 'S' };
+
+/**
+ * Jour de la séance de qualité pour une semaine donnée : repoussé après les jours faciles
+ * qui suivent une course test, null s'il n'y a plus la place ou si une course est trop proche.
+ */
+export function qualityDayFor(mon) {
+  let wd = getQualityDay();
+  while (wd <= 5 && recoveringFrom(addDays(mon, wd - 1))) wd++;
+  if (wd > 5) return null;
+  const date = addDays(mon, wd - 1);
+  return [0, 1, 2].some((n) => raceOn(addDays(date, n))) ? null : wd;
+}
+
 /** Séance de qualité d'une semaine (null si la phase n'en prévoit pas). */
 export function qualityFor(mon) {
   const ph = phaseOf(mon);
+  if (!qualityDayFor(mon)) return null;
+  if (ph.key === 'test') {
+    const pace = TEST_PACE[ph.race.dist];
+    return { code: 'AS', title: 'Rappel léger', detail: `Footing 25 min + 4 × 400 m à ${P(planPaces(), pace, 'allure course')}, récup 1 min 30`, km: 7, s: { n: 4, m: 400, pace, rec: 90, wu: 1500, cd: 0 } };
+  }
   const g = getGoal();
   let list = LIB[ph.key];
   if (ph.key === 'specifique') list = LIB.specifique[g.dist];
@@ -216,7 +284,8 @@ export function longKm(mon) {
   if (!g || !DISTANCES[g.dist] || !['foncier', 'specifique'].includes(ph.key)) return null;
   // Elle s'allonge au même rythme que le volume : de la sortie longue habituelle au plafond.
   const start = SUNDAY_VARIANTS.solo.km;
-  return Math.round(start + (DISTANCES[g.dist].longMax - start) * (weekTarget(mon).ramp || 0));
+  const km = start + (DISTANCES[g.dist].longMax - start) * (weekTarget(mon).ramp || 0);
+  return Math.round(ph.after ? km * 0.85 : km); // plus courte la semaine qui suit une course test
 }
 
 /** Sortie longue du dimanche, adaptée à la phase. */
@@ -231,7 +300,7 @@ export function sundayFor(mon, variant) {
     return { ...base, title: 'Sortie longue avec rythme', detail: `~${km} km, ${part} — la séance à ne pas rater`, km };
   }
   if (ph.key === 'foncier' && variant === 'solo') return { ...base, km, detail: `~${km} km en endurance, vallonné — la séance à ne pas rater` };
-  if (ph.key === 'recup' || ph.key === 'affutage') return { ...base, km: Math.round(base.km * 0.75), detail: '50 min à 1h, tranquille' };
+  if (['recup', 'affutage', 'test'].includes(ph.key)) return { ...base, km: Math.round(base.km * 0.75), detail: '50 min à 1h, tranquille' };
   return base;
 }
 
@@ -243,6 +312,14 @@ export function raceSession() {
   const p = planPaces();
   const pace = p && p.race ? ` · allure visée ${fmtPace(p.race)}/km` : '';
   return { code: '🏁', title: `🏁 ${g.name || d.label}`, detail: `${d.label}${g.target ? ` en ${fmtDuration(g.target)}` : ''}${pace}`, km: Math.round(d.m / 100) / 10 };
+}
+
+/** Séance « course » le jour d'une course test. */
+export function testSession(r) {
+  const d = DISTANCES[r.dist];
+  const p = planPaces();
+  const pace = p && p[TEST_PACE[r.dist]];
+  return { code: '🏁', slot: 'matin', title: `🏁 ${r.name || d.label}`, detail: [d.label, r.note, pace && `repère sur le plat ${fmtPace(pace)}/km`].filter(Boolean).join(' · '), km: Math.round(d.m / 100) / 10 };
 }
 
 /** Prédiction du temps sur l'objectif, d'après la meilleure course récente. */
@@ -261,16 +338,17 @@ export const targetVdot = (g) => (g && g.target && DISTANCES[g.dist] ? vdot(DIST
 /**
  * Après un changement d'objectif ou de semaine type : on efface les séances prévues
  * (non faites, issues de la semaine type) des semaines suivantes, qui seront recréées.
+ * only : limite la remise à zéro à certaines semaines (lundis).
  */
-export function resetFutureWeeks(today = todayKey()) {
+export function resetFutureWeeks(today = todayKey(), only = null) {
   const fromMon = addDays(mondayOf(today), 7);
   const gen = getMeta('generatedWeeks', []);
-  const reset = gen.filter((m) => m >= fromMon);
+  const reset = gen.filter((m) => m >= fromMon && (!only || only.includes(m)));
   const days = new Set(reset.flatMap((m) => weekKeys(m)));
   for (const s of [...state.sessions.values()]) {
     if (days.has(s.origDate || s.date) && s.source === 'template' && s.status === 'planned') removeSession(s.id);
   }
-  setMeta('generatedWeeks', gen.filter((m) => m < fromMon));
+  setMeta('generatedWeeks', gen.filter((m) => !reset.includes(m)));
   return reset.length;
 }
 
@@ -285,6 +363,7 @@ export function planForCoach(today = todayKey()) {
   });
   return {
     objectif: g ? { nom: g.name, date: g.date, distance: DISTANCES[g.dist] && DISTANCES[g.dist].label, temps_vise: g.target ? fmtDuration(g.target) : null } : null,
+    courses_test: getRaces().filter((r) => r.date >= today).map((r) => ({ nom: r.name, date: r.date, distance: DISTANCES[r.dist].label, note: r.note || undefined })),
     jour_qualite: ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'][getQualityDay()],
     semaines: weeks,
   };

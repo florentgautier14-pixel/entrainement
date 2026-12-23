@@ -80,6 +80,10 @@
 - [x] Séance de qualité envoyée sur la montre : menu de la séance → « Envoyer sur ma montre » (calendrier Intervals.icu → Garmin Connect, si « Upload planned workouts » est coché côté Intervals.icu). À vérifier en vrai : les allures cibles arrivent-elles sur la montre ?
 - [x] Accueil simplifié (réglage) : séance du jour et feu en grand, forme / semaine / météo repliées.
 
+## Fait en v6.2
+
+- [x] Courses test pendant la prépa (Mon plan) : semaine allégée avant, jours faciles après, séance de qualité repoussée. La côte 112 à Esquay (4 avril 2027) est ajoutée d'office.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).

@@ -83,6 +83,54 @@ const saved = await page.evaluate(async (k) => {
 }, hier);
 if (!saved.pushups || saved.pullups !== 8 || saved.count !== 1) errors.push(`Journal : routine d’hier mal enregistrée ${JSON.stringify(saved)}`);
 
+// Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
+await page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('entrainement');
+  r.onsuccess = () => {
+    const t = r.result.transaction(['meta'], 'readwrite');
+    const m = t.objectStore('meta');
+    m.put({ key: 'goal', value: { name: 'Marathon', date: '2027-06-13', dist: 'Marathon' } });
+    m.put({ key: 'startWeek', value: '2026-11-30' });
+    m.put({ key: 'planRev', value: 2 });
+    m.delete('races');
+    t.oncomplete = res;
+  };
+}));
+await page.reload();
+await page.waitForTimeout(800);
+const plan = await page.evaluate(async () => {
+  const p = await import('./js/plan.js');
+  const { ensureWeek, sessionsOn } = await import('./js/planner.js');
+  const { weekKeys } = await import('./js/dates.js');
+  const out = {};
+  for (const mon of ['2027-03-15', '2027-03-22', '2027-03-29', '2027-04-05', '2027-04-12', '2027-04-19']) {
+    ensureWeek(mon);
+    const t = p.weekTarget(mon);
+    out[mon] = { key: t.phase.key, max: t.max, days: weekKeys(mon).map((k) => sessionsOn(k).map((s) => `${s.title} ${s.km ?? ''}${s.quality ? ' [Q]' : ''}`.trim())) };
+  }
+  return out;
+});
+if (process.env.PLAN) console.log(JSON.stringify(plan, null, 1));
+const wRace = plan['2027-03-29'];
+const wAfter = plan['2027-04-05'];
+if (plan['2027-03-22'].key === 'recup' || wRace.key !== 'test' || wRace.max >= plan['2027-03-22'].max) errors.push('Course test : semaine non allégée');
+if (!/Côte 112.*\[Q\]/.test(wRace.days[6].join()) || wRace.days[6].length !== 1) errors.push(`Course test : absente le jour J (${wRace.days[6]})`);
+if (wAfter.days.slice(0, 3).flat().some((s) => /\[Q\]/.test(s)) || !/\[Q\]/.test(wAfter.days[3].join())) errors.push('Course test : pas de jours faciles après');
+// Le formulaire supprime puis recrée la course.
+await page.goto('http://localhost:8080/#/');
+await page.waitForTimeout(400);
+const races = () => page.evaluate(async () => (await import('./js/plan.js')).getRaces());
+await page.locator('[data-act="plan"]').first().click();
+await page.locator('.pl-races [data-id]').click();
+await page.locator('[data-a="rdel"]').click();
+if ((await races()).length) errors.push('Course test : suppression sans effet');
+await page.locator('[data-act="plan"]').first().click();
+await page.locator('.pl-races .add').click();
+await page.fill('#rName', 'Test');
+await page.fill('#rDate', '2027-04-04');
+await page.locator('[data-a="rsave"]').click();
+if ((await races())[0]?.date !== '2027-04-04') errors.push('Course test : ajout sans effet');
+
 await browser.close();
 server.close();
 if (errors.length) {

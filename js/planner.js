@@ -2,7 +2,7 @@
 // chaque séance vit sa vie (faite, décalée, annulée). Décaler = changer sa date.
 import { state, saveSession, removeSession, getMeta, setMeta } from './db.js';
 import { SUNDAY_VARIANTS, RUN_SLOT } from './data/program.js';
-import { getWeekType, RUN_TYPES, getQualityDay, qualityFor, sundayFor, raceSession, phaseOf, getGoal, weekTarget } from './plan.js';
+import { getWeekType, RUN_TYPES, qualityDayFor, qualityFor, sundayFor, raceSession, testSession, raceOn, recoveringFrom, phaseOf, getGoal, weekTarget } from './plan.js';
 import { RENFO, buildSteps, totalDuration } from './data/renfo.js';
 import { weekKeys, weekday, addDays, fmtDuration, mondayOf } from './dates.js';
 
@@ -26,7 +26,7 @@ export function makeSunday(date, variant, source = 'template') {
 
 /** Séance de qualité (fractionné, seuil, allure spécifique…) ou course objectif. */
 export function makeQuality(date, q, source = 'template') {
-  return base(date, { kind: 'run', quality: true, code: q.code, struct: q.s || null, slot: RUN_SLOT, title: q.title, detail: q.detail, km: q.km, optional: false, source });
+  return base(date, { kind: 'run', quality: true, code: q.code, struct: q.s || null, slot: q.slot || RUN_SLOT, title: q.title, detail: q.detail, km: q.km, optional: false, source });
 }
 
 export function renfoDetail(letter) {
@@ -55,9 +55,9 @@ export function ensureWeek(mon) {
   const week = getWeekType();
   const phase = phaseOf(mon);
   const quality = qualityFor(mon);
-  const qDay = getQualityDay();
+  const qDay = qualityDayFor(mon);
   const goal = getGoal();
-  const light = phase.key === 'recup' || phase.key === 'affutage' || phase.key === 'course';
+  const light = phase.key === 'recup' || phase.key === 'affutage' || phase.key === 'course' || phase.key === 'test';
   // Prépa (foncier, spécifique) : les footings s'allongent pour coller au volume visé de la semaine.
   let scale = 1;
   if (phase.key === 'foncier' || phase.key === 'specifique') {
@@ -71,7 +71,8 @@ export function ensureWeek(mon) {
     });
     if (easy) scale = Math.max(1, (weekTarget(mon).max - fixed) / easy);
   }
-  const easyRun = (r) => {
+  const easyRun = (r, date) => {
+    if (recoveringFrom(date)) return { ...r, title: 'Footing facile ou repos', km: Math.max(5, Math.round(r.km * 0.7)), detail: '30 min très facile, ou repos : récupération de la course', optional: true };
     if (light) return { ...r, km: Math.max(5, Math.round(r.km * 0.7)), detail: `${r.detail} · semaine légère` };
     if (scale <= 1.05) return r;
     const km = Math.min(16, Math.round(r.km * scale));
@@ -82,16 +83,19 @@ export function ensureWeek(mon) {
     const wd = i + 1;
     const t = week[wd] || {};
     const isRace = goal && goal.date === date;
+    const test = raceOn(date);
     if (isRace) saveSession(makeQuality(date, raceSession()));
+    else if (test) saveSession(makeQuality(date, testSession(test)));
     else if (quality && wd === qDay) saveSession(makeQuality(date, quality));
     else if (t.run === 'sl') saveSession(makeSunday(date, variant));
     else if (RUN_TYPES[t.run] && RUN_TYPES[t.run].title) {
       // Semaine légère (récup, affûtage, course) : footings plus courts ; prépa : plus longs.
-      saveSession(makeRun(date, easyRun(RUN_TYPES[t.run])));
+      saveSession(makeRun(date, easyRun(RUN_TYPES[t.run], date)));
     }
     // Pas de renfo le jour de la course ni la veille.
-    const raceEve = goal && addDays(date, 1) === goal.date;
-    if (t.renfo && !isRace && !raceEve) saveSession(makeRenfo(date, t.renfo));
+    const next = addDays(date, 1);
+    const raceEve = (goal && next === goal.date) || raceOn(next);
+    if (t.renfo && !isRace && !test && !raceEve) saveSession(makeRenfo(date, t.renfo));
   });
 }
 
