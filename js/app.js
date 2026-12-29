@@ -1,9 +1,10 @@
-// Démarrage + navigation par onglets (#/, #/semaine, #/renfo, #/renfo/A, #/journal, #/perfs, #/reglages).
+// Démarrage + navigation par onglets (#/, #/semaine, #/flamme, #/renfo, #/renfo/A, #/journal, #/perfs, #/reglages).
 import { initDB, getMeta, setMeta } from './db.js';
 import { todayKey, mondayOf } from './dates.js';
 import { closeSheets, toast } from './ui/components.js';
 import * as home from './views/home.js';
 import * as week from './views/week.js';
+import * as flamme from './views/flamme.js';
 import * as renfoList from './views/renfo-list.js';
 import * as player from './views/renfo-player.js';
 import * as settings from './views/settings.js';
@@ -23,6 +24,7 @@ import { newTrophies } from './trophies.js';
 const ROUTES = {
   '': home,
   semaine: week,
+  flamme,
   renfo: renfoList,
   journal,
   perfs,
@@ -88,7 +90,7 @@ function render() {
   document.body.classList.toggle('immersive', mod === player);
   document.querySelectorAll('.tab').forEach((t) => {
     const r = t.dataset.route;
-    t.classList.toggle('active', r === name || (r === 'renfo' && name === 'renfo'));
+    t.classList.toggle('active', r === name || (r === 'flamme' && name === 'renfo'));
   });
 }
 

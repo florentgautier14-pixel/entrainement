@@ -27,6 +27,7 @@ export function render(el) {
   const count = state.logs.length;
 
   el.innerHTML = `
+    <a class="btn link" href="#/flamme">‹ La Flamme</a>
     <h1 class="page-h">Renfo matin</h1>
     <p class="page-sub">Chaise romaine + tapis · zéro haltère · optionnel — si la journée est chargée, on saute sans culpabiliser.${count ? ` · ${count} séance${count > 1 ? 's' : ''} guidée${count > 1 ? 's' : ''} au compteur` : ''}</p>
     ${LETTERS.map((l) => {

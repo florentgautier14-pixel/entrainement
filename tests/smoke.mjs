@@ -47,7 +47,7 @@ await page.evaluate(() => new Promise((res) => {
 await page.reload();
 await page.waitForTimeout(1200);
 
-for (const route of ['', 'semaine', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
+for (const route of ['', 'semaine', 'flamme', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
   await page.goto(`http://localhost:8080/#/${route}`);
   await page.waitForTimeout(600);
   const txt = await page.locator('#view').innerText();
@@ -82,6 +82,33 @@ const saved = await page.evaluate(async (k) => {
   return { ...s.getDaily(k), count: s.currentStreak(todayKey()).count };
 }, hier);
 if (!saved.pushups || saved.pullups !== 8 || saved.count !== 1) errors.push(`Journal : routine d’hier mal enregistrée ${JSON.stringify(saved)}`);
+
+// La Flamme : valider la journée depuis la page prolonge la série, objectifs datés au bon jour.
+await page.goto('http://localhost:8080/#/flamme');
+await page.waitForTimeout(400);
+await page.locator('[data-act="pushups"]').click();
+await page.locator('[data-act="pull+"]').click();
+const fl = await page.evaluate(async () => {
+  const { challenge } = await import('./js/challenge.js');
+  const { todayKey, addDays } = await import('./js/dates.js');
+  const c = challenge(todayKey());
+  return { count: c.count, n: c.next.n, ok: c.next.date === addDays(todayKey(), 5), num: document.querySelector('.fl-num b').textContent };
+});
+if (fl.count !== 2 || fl.n !== 7 || !fl.ok || fl.num !== '2') errors.push(`La Flamme : série ou objectif faux ${JSON.stringify(fl)}`);
+
+// Défi dans le défi : monter d'un niveau, redescendre, dose qui augmente avec les semaines.
+await page.locator('[data-act="lvl+"][data-kind="push"]').click();
+const lv = await page.evaluate(async () => {
+  const v = await import('./js/data/variants.js');
+  const { todayKey, addDays } = await import('./js/dates.js');
+  const t = todayKey();
+  const up = v.currentVariant('push', t);
+  const later = v.currentVariant('push', addDays(t, 8)).dose;
+  v.moveLevel('push', -1, t);
+  const back = v.currentVariant('push', t);
+  return [up.id, up.dose, later, back.id, Object.keys(back.done).length].join();
+});
+if (lv !== 'inclinee,5,10,lente,0') errors.push(`Variantes : niveaux faux ${lv}`);
 
 // Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
 await page.evaluate(() => new Promise((res) => {

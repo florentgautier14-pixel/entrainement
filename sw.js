@@ -2,7 +2,7 @@
 // ⚠️ À chaque mise à jour des fichiers, incrémente VERSION pour que le téléphone
 // récupère la nouvelle version.
 // ⚠️ Ne jamais supprimer un module JS : une ancienne version en cache peut encore l'importer.
-const VERSION = 'v6.2.1';
+const VERSION = 'v6.3';
 const CACHE = `entrainement-${VERSION}`;
 
 const ASSETS = [
@@ -21,14 +21,17 @@ const ASSETS = [
   './js/dates.js',
   './js/planner.js',
   './js/streak.js',
+  './js/challenge.js',
   './js/data/program.js',
   './js/data/renfo.js',
   './js/data/daily.js',
+  './js/data/variants.js',
   './js/ui/components.js',
   './js/ui/session-sheet.js',
   './js/ui/figures.js',
   './js/views/home.js',
   './js/views/week.js',
+  './js/views/flamme.js',
   './js/views/renfo-list.js',
   './js/views/renfo-player.js',
   './js/views/settings.js',
