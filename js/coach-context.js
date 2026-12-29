@@ -4,6 +4,7 @@ import { state, getMeta } from './db.js';
 import { todayKey, addDays, mondayOf, fmtDuration } from './dates.js';
 import { SUNDAY_VARIANTS } from './data/program.js';
 import { getWeekType, RUN_TYPES, planForCoach, weekTarget } from './plan.js';
+import { currentVariant } from './data/variants.js';
 import { RENFO } from './data/renfo.js';
 import { phaseInfo } from './data/daily.js';
 import { currentStreak, bestStreak, isValidated } from './streak.js';
@@ -70,6 +71,8 @@ export function buildContext() {
       record_serie_jours: bestStreak(),
       jours_valides_8_semaines: validated,
       phase_tractions: `phase ${ph.n} (${ph.title}), semaine ${ph.week} : ${ph.target}`,
+      variante_pompes: ((v) => `niveau ${v.i + 1}/${v.total} : ${v.title}, ${v.dose} par jour`)(currentVariant('push', today)),
+      variante_tractions: ((v) => `niveau ${v.i + 1}/${v.total} : ${v.title}, ${v.dose} par jour`)(currentVariant('pull', today)),
       tractions_par_semaine: Object.entries(pull).map(([k, v]) => ({ semaine_du: k, max: Math.max(...v), jours: v.length })),
     },
     records: recs,

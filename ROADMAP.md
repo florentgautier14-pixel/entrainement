@@ -90,7 +90,7 @@
 
 ## Fait en v6.3
 
-- [x] Onglet « Flamme » à la place de « Renfo » : série pompes + tractions en cours, prochain objectif, objectifs à venir datés, chemin parcouru. Les séances de renfo A à E restent accessibles en bas de la page.
+- [x] Onglet « Flamme » à la place de « Renfo » : série pompes + tractions en cours, prochain objectif, objectifs à venir datés, chemin parcouru, et 7 niveaux de pompes et de tractions (« Le défi dans le défi ») à glisser dans la routine. Les séances de renfo A à E restent accessibles en bas de la page.
 
 ## Prochaines étapes (audit)
 

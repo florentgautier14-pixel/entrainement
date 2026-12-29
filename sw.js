@@ -25,6 +25,7 @@ const ASSETS = [
   './js/data/program.js',
   './js/data/renfo.js',
   './js/data/daily.js',
+  './js/data/variants.js',
   './js/ui/components.js',
   './js/ui/session-sheet.js',
   './js/ui/figures.js',

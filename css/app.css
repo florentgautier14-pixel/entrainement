@@ -1147,9 +1147,7 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .fp-main { min-width: 0; line-height: 1.3; }
 .fp-main b { display: block; font-size: 15px; font-weight: 650; }
 .fp-main small { color: var(--muted); font-size: 13px; }
-.fl-pull b, .fl-pull small { display: block; }
-.fl-pull small { color: var(--muted); font-size: 13px; margin-top: 3px; }
-.fl-pull .grid-label, .fl-past > .grid-label:first-child { margin-top: 0; }
+.fl-past > .grid-label:first-child { margin-top: 0; }
 .fl-past { margin-top: 10px; }
 .fl-grid { display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 5px; align-items: center; }
 .flg-h { text-align: center; font-size: 12px; color: var(--muted); }
@@ -1171,3 +1169,21 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .fl-renfo > span:nth-child(2) { flex: 1; }
 .fl-renfo b, .fl-renfo small { display: block; }
 .fl-renfo small { color: var(--muted); font-size: 13px; }
+.ll-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.ll-dots { display: flex; gap: 4px; margin: 8px 0 12px; }
+.ll-dots i { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.ll-dots .done { background: var(--flame); }
+.ll-dots .cur { background: var(--flame-bg); box-shadow: inset 0 0 0 1.5px var(--flame); }
+.ll-name { display: block; font-size: 20px; font-weight: 800; color: var(--gold); line-height: 1.25; }
+.ll-cue { margin: 4px 0 12px; font-size: 14px; color: var(--muted); }
+.ll-dose { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+.ll-dose b { display: block; font-size: 15px; font-weight: 700; }
+.ll-dose small, .ll-next { font-size: 13px; color: var(--muted); }
+.ll-next { display: block; text-align: center; margin-top: 6px; }
+.fl-lvl summary { cursor: pointer; font-size: 14px; color: var(--gold); padding: 12px 0 2px; }
+.fl-lvl ol { margin: 8px 0 0; padding-left: 22px; }
+.fl-lvl li { padding: 5px 0; color: var(--muted); }
+.fl-lvl li b { font-size: 15px; font-weight: 650; }
+.fl-lvl li small { display: block; font-size: 13px; }
+.fl-lvl li.cur b { color: var(--gold); }
+.fl-lvl li.done small { color: var(--done); }

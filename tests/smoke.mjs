@@ -96,6 +96,20 @@ const fl = await page.evaluate(async () => {
 });
 if (fl.count !== 2 || fl.n !== 7 || !fl.ok || fl.num !== '2') errors.push(`La Flamme : série ou objectif faux ${JSON.stringify(fl)}`);
 
+// Défi dans le défi : monter d'un niveau, redescendre, dose qui augmente avec les semaines.
+await page.locator('[data-act="lvl+"][data-kind="push"]').click();
+const lv = await page.evaluate(async () => {
+  const v = await import('./js/data/variants.js');
+  const { todayKey, addDays } = await import('./js/dates.js');
+  const t = todayKey();
+  const up = v.currentVariant('push', t);
+  const later = v.currentVariant('push', addDays(t, 8)).dose;
+  v.moveLevel('push', -1, t);
+  const back = v.currentVariant('push', t);
+  return [up.id, up.dose, later, back.id, Object.keys(back.done).length].join();
+});
+if (lv !== 'inclinee,5,10,lente,0') errors.push(`Variantes : niveaux faux ${lv}`);
+
 // Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
 await page.evaluate(() => new Promise((res) => {
   const r = indexedDB.open('entrainement');
