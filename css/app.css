@@ -1118,3 +1118,56 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .j-rt .stepper.sm button { width: 44px; height: 44px; }
 .j-rt-msg { min-height: 18px; font-size: 13px; color: var(--muted); }
 .j-rt-msg.ok { color: var(--done); font-weight: 650; }
+
+/* ============ La Flamme (v6.3) : série pompes + tractions ============ */
+.fl-title { margin: 6px 0 0; }
+.fl-hero { text-align: center; padding: 20px 16px 16px; }
+.fl-hero.lit { background: radial-gradient(circle at 50% 28%, rgba(var(--flame-rgb), .2), transparent 62%), var(--surface); border-color: rgba(var(--flame-rgb), .3); }
+.fl-ring { position: relative; width: 200px; height: 200px; margin: 0 auto 12px; }
+.fl-ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.fl-ring circle { fill: none; stroke-width: 12; stroke-linecap: round; }
+.fl-track { stroke: var(--surface-2); }
+.fl-arc { stroke: var(--flame); }
+.fl-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.fl-num svg { width: 36px; height: 36px; color: var(--faint); }
+.lit .fl-num svg { color: var(--flame); }
+.fl-num b { font-size: 64px; font-weight: 850; letter-spacing: -.02em; }
+.fl-num small { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.fl-rec { background: var(--flame-bg); color: var(--gold); }
+.fl-line { margin: 8px 0 14px; color: var(--muted); font-size: 14px; }
+.fl-next { background: var(--surface-2); border-radius: 14px; padding: 12px; }
+.fl-next span, .fl-next small { display: block; font-size: 13px; color: var(--muted); }
+.fl-next b { display: block; font-size: 22px; font-weight: 800; color: var(--gold); line-height: 1.35; }
+.fl-path { list-style: none; margin: 0; padding: 0; }
+.fl-path li { position: relative; display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+.fl-path li + li::before { content: ''; position: absolute; left: 22px; top: -8px; height: 16px; width: 2px; background: var(--border); }
+.fp-n { position: relative; width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; background: var(--surface-2); border: 2px solid var(--border); color: var(--muted); }
+.fl-path .done .fp-n { background: var(--flame); border-color: var(--flame); color: var(--flame-ink); }
+.fl-path .next .fp-n { border-color: var(--flame); color: var(--text); background: var(--flame-bg); }
+.fp-main { min-width: 0; line-height: 1.3; }
+.fp-main b { display: block; font-size: 15px; font-weight: 650; }
+.fp-main small { color: var(--muted); font-size: 13px; }
+.fl-pull b, .fl-pull small { display: block; }
+.fl-pull small { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.fl-pull .grid-label, .fl-past > .grid-label:first-child { margin-top: 0; }
+.fl-past { margin-top: 10px; }
+.fl-grid { display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 5px; align-items: center; }
+.flg-h { text-align: center; font-size: 12px; color: var(--muted); }
+.flg-w { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.fl-grid i { height: 32px; border-radius: 9px; background: var(--surface-2); display: grid; place-items: center; font-style: normal; font-weight: 750; font-size: 14px; font-variant-numeric: tabular-nums; }
+.fl-grid i.on { background: var(--flame); color: var(--flame-ink); }
+.fl-grid i.today { box-shadow: inset 0 0 0 2px var(--flame); }
+.fl-grid i.future { background: none; box-shadow: inset 0 0 0 1px var(--border); }
+.fl-key { margin: 10px 0 0; }
+.fl-key a { color: var(--gold); display: inline-block; }
+.fl-past > .grid-label { margin-top: 18px; }
+.fl-bar { margin-bottom: 8px; }
+.fl-bar small { font-size: 12px; color: var(--muted); }
+.fl-bar div { display: flex; align-items: center; gap: 8px; }
+.fl-bar i { height: 12px; border-radius: 0 4px 4px 0; background: var(--faint); }
+.fl-bar.cur i { background: var(--flame); }
+.fl-bar b { font-size: 13px; white-space: nowrap; }
+.fl-renfo { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+.fl-renfo > span:nth-child(2) { flex: 1; }
+.fl-renfo b, .fl-renfo small { display: block; }
+.fl-renfo small { color: var(--muted); font-size: 13px; }

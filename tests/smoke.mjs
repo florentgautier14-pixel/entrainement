@@ -47,7 +47,7 @@ await page.evaluate(() => new Promise((res) => {
 await page.reload();
 await page.waitForTimeout(1200);
 
-for (const route of ['', 'semaine', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
+for (const route of ['', 'semaine', 'flamme', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
   await page.goto(`http://localhost:8080/#/${route}`);
   await page.waitForTimeout(600);
   const txt = await page.locator('#view').innerText();
@@ -82,6 +82,19 @@ const saved = await page.evaluate(async (k) => {
   return { ...s.getDaily(k), count: s.currentStreak(todayKey()).count };
 }, hier);
 if (!saved.pushups || saved.pullups !== 8 || saved.count !== 1) errors.push(`Journal : routine d’hier mal enregistrée ${JSON.stringify(saved)}`);
+
+// La Flamme : valider la journée depuis la page prolonge la série, objectifs datés au bon jour.
+await page.goto('http://localhost:8080/#/flamme');
+await page.waitForTimeout(400);
+await page.locator('[data-act="pushups"]').click();
+await page.locator('[data-act="pull+"]').click();
+const fl = await page.evaluate(async () => {
+  const { challenge } = await import('./js/challenge.js');
+  const { todayKey, addDays } = await import('./js/dates.js');
+  const c = challenge(todayKey());
+  return { count: c.count, n: c.next.n, ok: c.next.date === addDays(todayKey(), 5), num: document.querySelector('.fl-num b').textContent };
+});
+if (fl.count !== 2 || fl.n !== 7 || !fl.ok || fl.num !== '2') errors.push(`La Flamme : série ou objectif faux ${JSON.stringify(fl)}`);
 
 // Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
 await page.evaluate(() => new Promise((res) => {

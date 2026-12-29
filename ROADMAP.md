@@ -88,6 +88,10 @@
 
 - [x] Rappel du coucher envoyé 10 min avant (au lieu de 30), avec l'heure à laquelle dormir pour viser un score ≥ 90.
 
+## Fait en v6.3
+
+- [x] Onglet « Flamme » à la place de « Renfo » : série pompes + tractions en cours, prochain objectif, objectifs à venir datés, chemin parcouru. Les séances de renfo A à E restent accessibles en bas de la page.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).

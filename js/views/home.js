@@ -358,7 +358,7 @@ export function render(el) {
         <div class="date">${fmtShort(today)}</div>
       </div>
       <div class="top-right">
-        <span class="streak-pill" aria-label="Série de ${count} j">${ICON_FLAME}${count}</span>
+        <a class="streak-pill" href="#/flamme" aria-label="Série de ${count} j, voir La Flamme">${ICON_FLAME}${count}</a>
         <a class="icon-btn coach-btn" href="#/coach" aria-label="Analyses du coach">${ICON_COACH}${unreadInsights() ? '<i class="dot"></i>' : ''}</a>
         <a class="icon-btn" href="#/reglages" aria-label="Réglages">${ICON_GEAR}</a>
       </div>
