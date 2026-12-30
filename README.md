@@ -46,10 +46,10 @@ js/db.js             stockage IndexedDB + export/import
 js/dates.js          semaines lun→dim, formats FR
 js/planner.js        génération de la semaine, fait/décaler/annuler
 js/streak.js         série pompes + tractions
-js/challenge.js      La Flamme : paliers, séries passées, cumuls
+js/challenge.js      page Défi : paliers, séries passées, cumuls
 js/data/             semaine type, séances A→E, phases tractions (contenu du Google Sheet)
 js/ui/               composants, menus de séance, silhouettes SVG animées
-js/views/            accueil, semaine, flamme, renfo, lecteur guidé, réglages
+js/views/            accueil, semaine, défi (flamme.js), renfo, lecteur guidé, réglages
 ```
 
 ## Strava (v2)

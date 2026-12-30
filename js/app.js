@@ -1,5 +1,5 @@
-// Démarrage + navigation par onglets (#/, #/semaine, #/flamme, #/renfo, #/renfo/A, #/journal, #/perfs, #/reglages).
-import { initDB, getMeta, setMeta } from './db.js';
+// Démarrage + navigation par onglets (#/, #/semaine, #/defi, #/renfo, #/renfo/A, #/journal, #/perfs, #/reglages).
+import { initDB, getMeta, setMeta, state, saveSession } from './db.js';
 import { todayKey, mondayOf } from './dates.js';
 import { closeSheets, toast } from './ui/components.js';
 import * as home from './views/home.js';
@@ -14,6 +14,8 @@ import * as forme from './views/forme.js';
 import * as coach from './views/coach.js';
 import { syncCoach } from './coach-context.js';
 import { resetFutureWeeks, getRaces, setRaces, weeksAround } from './plan.js';
+import { renfoDetail } from './planner.js';
+import { RENFO } from './data/renfo.js';
 import { refreshWeather, weatherOutdated } from './weather.js';
 import { syncHealthIfStale } from './health/intervals.js';
 import { handleCallback } from './strava/auth.js';
@@ -24,7 +26,8 @@ import { newTrophies } from './trophies.js';
 const ROUTES = {
   '': home,
   semaine: week,
-  flamme,
+  defi: flamme,
+  flamme, // ancien nom (v6.3)
   renfo: renfoList,
   journal,
   perfs,
@@ -90,7 +93,7 @@ function render() {
   document.body.classList.toggle('immersive', mod === player);
   document.querySelectorAll('.tab').forEach((t) => {
     const r = t.dataset.route;
-    t.classList.toggle('active', r === name || (r === 'flamme' && name === 'renfo'));
+    t.classList.toggle('active', r === name || (r === 'defi' && ['renfo', 'flamme'].includes(name)));
   });
 }
 
@@ -165,7 +168,7 @@ async function boot() {
   }
   if (!getMeta('startWeek')) {
     const t = todayKey();
-    setMeta('planRev', 3); // nouvelle installation : rien à migrer
+    setMeta('planRev', 4); // nouvelle installation : rien à migrer
     setMeta('startWeek', mondayOf(t));
     setMeta('pullStart', t);
     setMeta('installedAt', t);
@@ -181,6 +184,13 @@ async function boot() {
     if (!getRaces().some((r) => r.date === race.date)) setRaces([...getRaces(), race]);
     resetFutureWeeks(todayKey(), weeksAround(race.date));
     setMeta('planRev', 3);
+  }
+  // v6.4 : chaque renfo commence par les pompes et tractions → durée annoncée des séances à venir.
+  if (getMeta('planRev', 0) < 4) {
+    for (const s of [...state.sessions.values()]) {
+      if (s.kind === 'renfo' && s.status === 'planned' && s.date >= todayKey() && RENFO[s.renfo]) saveSession({ ...s, detail: renfoDetail(s.renfo) });
+    }
+    setMeta('planRev', 4);
   }
   // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
   const callback = handleCallback();

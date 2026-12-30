@@ -84,12 +84,24 @@ export const RENFO = {
   },
 };
 
+/**
+ * Ouverture de chaque séance (v6.4) : les pompes puis les tractions du jour, enchaînées sans pause,
+ * puis une récup avant le travail spécialisé.
+ */
+export const OPENER = [
+  { ex: 'pompes', routine: 'push', reps: '20 d’affilée', work: 75 },
+  { ex: 'tractions', routine: 'pull', reps: 'max propre', work: 60 },
+];
+const OPENER_REST = 90;
+/** Durée annoncée d'une séance, ouverture comprise. */
+export const sessionDuration = (letter) => totalDuration(buildSteps(letter, { opener: OPENER }));
+
 export const LETTERS = Object.keys(RENFO);
 
 function workStep(item, sub, opts) {
   const ex = EXERCISES[item.ex];
   let target = item.time ? `${item.time} s` : item.reps;
-  if (item.ex === 'tractions' && opts.pullTarget) target = item.reps === 'max' ? `max · ${opts.pullTarget}` : opts.pullTarget;
+  if (item.ex === 'tractions' && opts.pullTarget && !item.routine) target = item.reps === 'max' ? `max · ${opts.pullTarget}` : opts.pullTarget;
   return {
     kind: 'work',
     ex: item.ex,
@@ -100,13 +112,19 @@ function workStep(item, sub, opts) {
     target,
     timed: !!item.time,
     duration: item.time || item.work,
+    routine: item.routine || null,
   };
 }
 
-/** Liste ordonnée des étapes (travail / récup) d'une séance. */
+/** Liste ordonnée des étapes (travail / récup) d'une séance. opts.opener = éléments d'OPENER à placer en tête. */
 export function buildSteps(letter, opts = {}) {
   const s = RENFO[letter];
   const steps = [];
+
+  if (opts.opener && opts.opener.length) {
+    opts.opener.forEach((it) => steps.push(workStep(it, 'D’entrée, d’une traite', opts)));
+    steps.push({ kind: 'rest', name: 'Récup', duration: OPENER_REST });
+  }
 
   if (s.blocks) {
     s.blocks.forEach((b, bi) => {
@@ -150,7 +168,8 @@ export function blockLines(letter, opts = {}) {
     if (b.ex === 'tractions' && opts.pullTarget) what = b.reps === 'max' ? `max (${opts.pullTarget})` : opts.pullTarget;
     return { ex: b.ex, timed: !!b.time, name: ex.name, what: b.sets ? `${b.sets} × ${what}` : what, fig: ex.fig, cue: ex.cue };
   };
-  return (s.blocks || s.circuit.items).map(fmt);
+  const opener = (opts.opener || []).map((b) => ({ ...fmt(b), what: b.reps, routine: b.routine }));
+  return [...opener, ...(s.blocks || s.circuit.items).map(fmt)];
 }
 
 /** Exercices en répétitions d'une séance (ceux dont on suit la progression). */

@@ -3,7 +3,7 @@
 import { state, saveSession, removeSession, getMeta, setMeta } from './db.js';
 import { SUNDAY_VARIANTS, RUN_SLOT } from './data/program.js';
 import { getWeekType, RUN_TYPES, qualityDayFor, qualityFor, sundayFor, raceSession, testSession, raceOn, recoveringFrom, phaseOf, getGoal, weekTarget } from './plan.js';
-import { RENFO, buildSteps, totalDuration } from './data/renfo.js';
+import { RENFO, sessionDuration } from './data/renfo.js';
 import { weekKeys, weekday, addDays, fmtDuration, mondayOf } from './dates.js';
 
 const uid = () =>
@@ -30,7 +30,7 @@ export function makeQuality(date, q, source = 'template') {
 }
 
 export function renfoDetail(letter) {
-  return `${RENFO[letter].focus} · ⏱ ${fmtDuration(totalDuration(buildSteps(letter)))}`;
+  return `${RENFO[letter].focus} · ⏱ ${fmtDuration(sessionDuration(letter))}`;
 }
 
 export function makeRenfo(date, letter, source = 'template') {

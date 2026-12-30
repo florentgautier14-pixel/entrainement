@@ -1,10 +1,12 @@
 // Renfo guidé : animation, compte à rebours par étape + global, bip, vibration,
 // passage automatique, écran maintenu allumé.
 import { getMeta, setMeta, addLog } from '../db.js';
-import { todayKey, fmtDuration, mondayOf } from '../dates.js';
-import { RENFO, buildSteps, totalDuration, blockLines, repExercises } from '../data/renfo.js';
+import { todayKey, fmtDuration, mondayOf, addDays } from '../dates.js';
+import { RENFO, buildSteps, totalDuration, blockLines, repExercises, OPENER } from '../data/renfo.js';
 import { lastReps, nextTarget } from '../renfo-progress.js';
 import { phaseInfo } from '../data/daily.js';
+import { currentVariant } from '../data/variants.js';
+import { getDaily, updateDaily, currentStreak } from '../streak.js';
 import { completeRenfo, suggestedRenfo, ensureWeek, sessionsOn } from '../planner.js';
 import { createFigure } from '../ui/figures.js';
 import { esc, haptic, toast, openSheet } from '../ui/components.js';
@@ -100,7 +102,13 @@ export function render(el, letter) {
 
   const today = todayKey();
   const ph = phaseInfo(getMeta('pullStart', today), today);
-  const opts = { pullTarget: ph.player };
+  // Ouverture : pompes puis tractions du jour, sauf ce qui est déjà noté aujourd'hui.
+  const day = getDaily(today);
+  const opener = OPENER.filter((o) => (o.routine === 'push' ? !day.pushups : !day.pullups)).map((o) => {
+    const v = currentVariant(o.routine, today);
+    return { ...o, reps: `${o.reps} · dont ${v.dose} : ${v.title.toLowerCase()}` };
+  });
+  const opts = { pullTarget: ph.player, opener };
   const steps = buildSteps(letter, opts);
   const total = totalDuration(steps);
 
@@ -155,7 +163,7 @@ export function render(el, letter) {
           <div class="ex-fig"></div>
           <b>${n + 1}. ${esc(l.name)}</b>
           <span class="ex-what">${esc(l.what)}</span>
-          ${!l.timed && lastReps(l.ex) ? `<span class="ex-last">Dernière fois ${lastReps(l.ex)} · vise <b>${nextTarget(l.ex)}</b></span>` : ''}
+          ${!l.timed && !l.routine && lastReps(l.ex) ? `<span class="ex-last">Dernière fois ${lastReps(l.ex)} · vise <b>${nextTarget(l.ex)}</b></span>` : ''}
           <small>${esc(l.cue || '')}</small>
         </div>`).join('')}
       </div>
@@ -321,8 +329,17 @@ export function render(el, letter) {
   const repEx = repExercises(letter);
   const reps = Object.fromEntries(repEx.map((x) => [x.ex, lastReps(x.ex) || 0]));
 
+  // Ouverture faite : pompes et tractions du jour, notées avec la séance (la série en dépend).
+  const lastPulls = [1, 2, 3, 4, 5, 6, 7].map((n) => getDaily(addDays(today, -n)).pullups).find((n) => n > 0) || 0;
+  const routineDone = { push: false, pull: false };
+  let pulls = lastPulls;
+  const routineLeft = () => (routineDone.push || routineDone.pull)
+    && toast('Tes pompes et tractions ne sont pas notées', { action: 'Noter', onAction: () => { location.hash = '#/defi'; }, ms: 8000 });
+  const markRoutine = (upTo) => steps.slice(0, upTo).forEach((s) => { if (s.routine) routineDone[s.routine] = true; });
+
   function finish(early = false) {
     mode = 'done';
+    markRoutine(early ? i : steps.length);
     clearInterval(timer);
     setPhase(null);
     unlockScreen();
@@ -336,6 +353,11 @@ export function render(el, letter) {
       <div style="font-size:72px">💪</div>
       <h2>${early ? 'Séance arrêtée' : `Séance ${letter} terminée !`}</h2>
       <p class="muted">${done}/${works} séries · durée ${fmtDuration(real)} (prévu ${fmtDuration(total)})</p>
+      ${routineDone.push || routineDone.pull ? `<div class="reps-log"><div class="grid-label">Ton défi du jour</div>
+        ${routineDone.push ? '<div class="rl-row"><span>20 pompes</span><b>✓</b></div>' : ''}
+        ${routineDone.pull ? `<div class="rl-row"><span>Tractions du début</span>
+          <div class="stepper sm"><button data-act="pull-" aria-label="Moins une traction">−</button><span class="val" id="pulls">${pulls}</span><button data-act="pull+" aria-label="Plus une traction">+</button></div></div>` : ''}
+      </div>` : ''}
       ${repEx.length ? `<div class="reps-log"><div class="grid-label">Ta meilleure série (répétitions)</div>
         ${repEx.map((x) => `<div class="rl-row"><span>${esc(x.name.replace(' sur chaise romaine', '').replace(' suspendu', ''))}</span>
           <div class="stepper sm"><button data-act="rep-" data-ex="${x.ex}" aria-label="Moins">−</button><span class="val" id="rep-${x.ex}">${reps[x.ex] || 0}</span><button data-act="rep+" data-ex="${x.ex}" aria-label="Plus">+</button></div></div>`).join('')}
@@ -360,6 +382,12 @@ export function render(el, letter) {
       haptic(8);
       return;
     }
+    if (act === 'pull+' || act === 'pull-') {
+      pulls = Math.max(0, pulls + (act === 'pull+' ? 1 : -1));
+      el.querySelector('#pulls').textContent = pulls;
+      haptic(8);
+      return;
+    }
     if (act === 'pause') return togglePause();
     if (act === 'next') { if (mode === 'run' || mode === 'pause') goTo(i + 1, true); return; }
     if (act === 'prev') { if (mode === 'run' || mode === 'pause') goTo(i - 1, true); return; }
@@ -373,12 +401,17 @@ export function render(el, letter) {
     if (act === 'validate') {
       const done = completeRenfo(today, letter);
       addLog({ date: today, letter, durationSec: Number(b.dataset.real), at: Date.now(), reps: Object.fromEntries(Object.entries(reps).filter(([, n]) => n > 0)) });
-      toast(`Renfo ${letter} validé 💪`);
+      const patch = {};
+      if (routineDone.push) patch.pushups = true;
+      if (routineDone.pull && pulls > 0) patch.pullups = pulls;
+      if (Object.keys(patch).length) updateDaily(today, patch);
+      const st = currentStreak(today);
+      toast(`Renfo ${letter} validé 💪${Object.keys(patch).length && st.todayOk ? ` · défi : ${st.count} jour${st.count > 1 ? 's' : ''} d’affilée 🔥` : ''}`);
       location.hash = '#/';
       if (done) setTimeout(() => openFeel(done), 350);
       return;
     }
-    if (act === 'leave') { location.hash = '#/renfo'; return; }
+    if (act === 'leave') { location.hash = '#/renfo'; routineLeft(); return; }
     if (act === 'close') {
       if (mode === 'run' || mode === 'pause') return openStop();
       if (mode === 'countin') clearInterval(timer);
@@ -402,7 +435,7 @@ export function render(el, letter) {
     (a, _el, sh) => {
       sh.close();
       if (a === 'finish') finish(true);
-      else if (a === 'quit') location.hash = '#/renfo';
+      else if (a === 'quit') { markRoutine(i); location.hash = '#/renfo'; routineLeft(); }
       else if (a === 'resume' && wasRunning && mode === 'pause') togglePause();
     });
   }

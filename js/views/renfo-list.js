@@ -1,7 +1,7 @@
 // Liste des séances de renfo A → E.
 import { state } from '../db.js';
 import { todayKey, fmtDuration, fmtDayMonth } from '../dates.js';
-import { RENFO, LETTERS, buildSteps, totalDuration, exerciseSummary, repExercises } from '../data/renfo.js';
+import { RENFO, LETTERS, sessionDuration, exerciseSummary, repExercises } from '../data/renfo.js';
 import { progressSummary } from '../renfo-progress.js';
 import { suggestedRenfo } from '../planner.js';
 
@@ -27,12 +27,12 @@ export function render(el) {
   const count = state.logs.length;
 
   el.innerHTML = `
-    <a class="btn link" href="#/flamme">‹ La Flamme</a>
+    <a class="btn link" href="#/defi">‹ Défi</a>
     <h1 class="page-h">Renfo matin</h1>
-    <p class="page-sub">Chaise romaine + tapis · zéro haltère · optionnel — si la journée est chargée, on saute sans culpabiliser.${count ? ` · ${count} séance${count > 1 ? 's' : ''} guidée${count > 1 ? 's' : ''} au compteur` : ''}</p>
+    <p class="page-sub">Chaque séance commence par tes pompes et tractions du jour, d’une traite. Chaise romaine + tapis · zéro haltère · optionnel — si la journée est chargée, on saute sans culpabiliser.${count ? ` · ${count} séance${count > 1 ? 's' : ''} guidée${count > 1 ? 's' : ''} au compteur` : ''}</p>
     ${LETTERS.map((l) => {
       const r = RENFO[l];
-      const dur = totalDuration(buildSteps(l));
+      const dur = sessionDuration(l);
       const last = lastDone(l);
       return `<a class="card renfo-card ${l === sugg ? 'suggest' : ''}" href="#/renfo/${l}">
         <div class="letter">${l}</div>
