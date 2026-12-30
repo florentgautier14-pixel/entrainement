@@ -140,6 +140,11 @@ const rt = await page.evaluate(async () => {
 });
 if (rt !== 'true,9,2,releves') errors.push(`Renfo : routine mal notée ${rt}`);
 await page.keyboard.press('Escape');
+const long = await page.evaluate(async () => {
+  const r = await import('./js/data/renfo.js');
+  return r.LETTERS.filter((l) => r.sessionDuration(l) > 900 || r.buildSteps(l).some((x) => ['pompes', 'tractions'].includes(x.ex)));
+});
+if (long.length) errors.push(`Renfo : plus de 15 min, ou pompes / tractions en double (${long})`);
 // Déjà fait aujourd'hui : la séance commence directement par le spécialisé.
 await page.goto('http://localhost:8080/#/renfo/B');
 await page.waitForTimeout(400);
