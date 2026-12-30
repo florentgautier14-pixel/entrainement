@@ -158,6 +158,7 @@ export function render(el, letter) {
     shell(`<div class="pl-ready">
       <h2>${esc(def.title)}</h2>
       <div class="muted">${esc(def.focus)} · ⏱ ${fmtDuration(total)} · ${steps.filter((s) => s.kind === 'work').length} séries</div>
+      ${opener.length < OPENER.length ? `<p class="pl-already">✓ ${opener.length ? (day.pushups ? '20 pompes déjà notées' : 'Tractions déjà notées') : '20 pompes et tractions déjà notées'} aujourd’hui, on passe à la suite.</p>` : ''}
       <div class="ex-grid">${lines.map((l, n) => `
         <div class="ex-card">
           <div class="ex-fig"></div>

@@ -1187,3 +1187,4 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .fl-lvl li small { display: block; font-size: 13px; }
 .fl-lvl li.cur b { color: var(--gold); }
 .fl-lvl li.done small { color: var(--done); }
+.pl-already { margin: 10px 0 0; font-size: 14px; font-weight: 650; color: var(--done); }

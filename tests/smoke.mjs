@@ -145,9 +145,16 @@ const long = await page.evaluate(async () => {
   return r.LETTERS.filter((l) => r.sessionDuration(l) > 900 || r.buildSteps(l).some((x) => ['pompes', 'tractions'].includes(x.ex)));
 });
 if (long.length) errors.push(`Renfo : plus de 15 min, ou pompes / tractions en double (${long})`);
+const desc = await page.evaluate(async () => {
+  const r = await import('./js/data/renfo.js');
+  const { renfoDetail } = await import('./js/planner.js');
+  return r.LETTERS.filter((l) => !/^Pompes · Tractions · /.test(r.exerciseSummary(l)) || !/^Pompes \+ tractions/.test(renfoDetail(l)));
+});
+if (desc.length) errors.push(`Renfo : pompes et tractions absentes de la description (${desc})`);
 // Déjà fait aujourd'hui : la séance commence directement par le spécialisé.
 await page.goto('http://localhost:8080/#/renfo/B');
 await page.waitForTimeout(400);
+if (!/20 pompes et tractions déjà notées/.test(await page.locator('#view').innerText())) errors.push('Renfo : rien n’indique que la routine est déjà faite');
 if (!/Relevés/.test(await page.locator('.ex-card b').first().innerText())) errors.push('Renfo : pompes redemandées alors que la routine est faite');
 
 // Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
