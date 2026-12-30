@@ -92,6 +92,12 @@
 
 - [x] Onglet « Flamme » à la place de « Renfo » : série pompes + tractions en cours, prochain objectif, objectifs à venir datés, chemin parcouru, et 7 niveaux de pompes et de tractions (« Le défi dans le défi ») à glisser dans la routine. Les séances de renfo A à E restent accessibles en bas de la page.
 
+## Fait en v6.4
+
+- [x] La page « La Flamme » s'appelle « Défi ».
+- [x] Chaque renfo guidé commence par les 20 pompes puis les tractions du jour, enchaînées, puis 1 min de récup et le travail spécialisé du jour. La validation de la séance note aussi la routine. Ce qui est déjà noté dans la journée n'est pas redemandé.
+- [x] Séances A à E allégées : 15 min maximum au total, plus de pompes ni de tractions classiques en dehors de l'ouverture.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).

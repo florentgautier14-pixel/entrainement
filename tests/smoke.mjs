@@ -47,7 +47,7 @@ await page.evaluate(() => new Promise((res) => {
 await page.reload();
 await page.waitForTimeout(1200);
 
-for (const route of ['', 'semaine', 'flamme', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
+for (const route of ['', 'semaine', 'defi', 'flamme', 'renfo', 'renfo/A', 'renfo/jour', 'journal', 'perfs', 'forme', 'coach', 'reglages']) {
   await page.goto(`http://localhost:8080/#/${route}`);
   await page.waitForTimeout(600);
   const txt = await page.locator('#view').innerText();
@@ -83,8 +83,8 @@ const saved = await page.evaluate(async (k) => {
 }, hier);
 if (!saved.pushups || saved.pullups !== 8 || saved.count !== 1) errors.push(`Journal : routine d’hier mal enregistrée ${JSON.stringify(saved)}`);
 
-// La Flamme : valider la journée depuis la page prolonge la série, objectifs datés au bon jour.
-await page.goto('http://localhost:8080/#/flamme');
+// Défi : valider la journée depuis la page prolonge la série, objectifs datés au bon jour.
+await page.goto('http://localhost:8080/#/defi');
 await page.waitForTimeout(400);
 await page.locator('[data-act="pushups"]').click();
 await page.locator('[data-act="pull+"]').click();
@@ -94,7 +94,7 @@ const fl = await page.evaluate(async () => {
   const c = challenge(todayKey());
   return { count: c.count, n: c.next.n, ok: c.next.date === addDays(todayKey(), 5), num: document.querySelector('.fl-num b').textContent };
 });
-if (fl.count !== 2 || fl.n !== 7 || !fl.ok || fl.num !== '2') errors.push(`La Flamme : série ou objectif faux ${JSON.stringify(fl)}`);
+if (fl.count !== 2 || fl.n !== 7 || !fl.ok || fl.num !== '2') errors.push(`Défi : série ou objectif faux ${JSON.stringify(fl)}`);
 
 // Défi dans le défi : monter d'un niveau, redescendre, dose qui augmente avec les semaines.
 await page.locator('[data-act="lvl+"][data-kind="push"]').click();
@@ -109,6 +109,46 @@ const lv = await page.evaluate(async () => {
   return [up.id, up.dose, later, back.id, Object.keys(back.done).length].join();
 });
 if (lv !== 'inclinee,5,10,lente,0') errors.push(`Variantes : niveaux faux ${lv}`);
+
+// Renfo : s'ouvre par pompes + tractions enchaînées, et la validation note la routine du jour.
+await page.evaluate(async () => {
+  const s = await import('./js/streak.js');
+  const { todayKey } = await import('./js/dates.js');
+  s.updateDaily(todayKey(), { pushups: false, pullups: 0 });
+});
+await page.goto('http://localhost:8080/#/renfo/B');
+await page.waitForTimeout(400);
+if (process.env.SHOT_RENFO) await page.screenshot({ path: `${process.env.SHOT_RENFO}-1.png` });
+await page.locator('[data-act="start"]').click();
+await page.waitForTimeout(3600);
+const names = [await page.locator('#name').innerText()];
+if (process.env.SHOT_RENFO) await page.screenshot({ path: `${process.env.SHOT_RENFO}-2.png` });
+for (let n = 0; n < 3; n++) { await page.locator('#mainBtn').click(); names.push(await page.locator('#name').innerText()); }
+if (names.join() !== 'Pompes,Tractions,Récup,Relevés de jambes suspendu') errors.push(`Renfo : ouverture fausse ${names}`);
+await page.locator('.pl-stop').click();
+await page.locator('.sheet [data-a="finish"]').click();
+if (process.env.SHOT_RENFO) await page.screenshot({ path: `${process.env.SHOT_RENFO}-3.png` });
+await page.locator('[data-act="pull+"]').click();
+await page.locator('[data-act="validate"]').click();
+await page.waitForTimeout(600);
+const rt = await page.evaluate(async () => {
+  const s = await import('./js/streak.js');
+  const r = await import('./js/data/renfo.js');
+  const { todayKey } = await import('./js/dates.js');
+  const d = s.getDaily(todayKey());
+  return [d.pushups, d.pullups, s.currentStreak(todayKey()).count, r.buildSteps('B')[0].ex].join();
+});
+if (rt !== 'true,9,2,releves') errors.push(`Renfo : routine mal notée ${rt}`);
+await page.keyboard.press('Escape');
+const long = await page.evaluate(async () => {
+  const r = await import('./js/data/renfo.js');
+  return r.LETTERS.filter((l) => r.sessionDuration(l) > 900 || r.buildSteps(l).some((x) => ['pompes', 'tractions'].includes(x.ex)));
+});
+if (long.length) errors.push(`Renfo : plus de 15 min, ou pompes / tractions en double (${long})`);
+// Déjà fait aujourd'hui : la séance commence directement par le spécialisé.
+await page.goto('http://localhost:8080/#/renfo/B');
+await page.waitForTimeout(400);
+if (!/Relevés/.test(await page.locator('.ex-card b').first().innerText())) errors.push('Renfo : pompes redemandées alors que la routine est faite');
 
 // Course test pendant une prépa marathon : semaine allégée, course le jour J, jours faciles ensuite.
 await page.evaluate(() => new Promise((res) => {

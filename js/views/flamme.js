@@ -1,4 +1,4 @@
-// La Flamme (v6.3) : la série pompes + tractions en cours, le prochain palier, le chemin parcouru et la suite.
+// Page « Défi » (v6.3 « La Flamme », renommée en v6.4) : la série pompes + tractions en cours, le prochain palier, le chemin parcouru et la suite.
 import { todayKey, addDays, mondayOf, weekKeys, fmtDayMonth, fmtShort, JOURS } from '../dates.js';
 import { PUSHUPS, lastWeekBest, allTimeBestPullups } from '../data/daily.js';
 import { LADDERS, currentVariant, moveLevel } from '../data/variants.js';
@@ -19,8 +19,8 @@ function hero(c, today) {
   const C = 2 * Math.PI * R;
   const on = Math.min(1, count / next.n) * C;
   let line;
-  if (!count) line = c.pastBest ? `Ton record : ${pl(c.pastBest, 'jour')}. On repart pour le battre ?` : '20 pompes et 1 traction suffisent pour l’allumer.';
-  else line = `Allumée le ${when(c.start, today)}${c.isRecord ? '' : ` · record ${c.pastBest} j`}`;
+  if (!count) line = c.pastBest ? `Ton record : ${pl(c.pastBest, 'jour')}. On repart pour le battre ?` : '20 pompes et 1 traction suffisent pour la lancer.';
+  else line = `Commencée le ${when(c.start, today)}${c.isRecord ? '' : ` · record ${c.pastBest} j`}`;
   return `<section class="card fl-hero ${count ? 'lit' : ''}">
     <div class="fl-ring">
       <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -154,7 +154,7 @@ export function render(el) {
   }) : null;
 
   el.innerHTML = `
-    <h1 class="brand fl-title">La Flamme</h1>
+    <h1 class="brand fl-title">Défi</h1>
     <p class="page-sub">${PUSHUPS} pompes et des tractions, tous les jours.</p>
     ${hero(c, today)}
     ${todayBox(c, today)}

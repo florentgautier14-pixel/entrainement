@@ -1,4 +1,4 @@
-// Challenge « La Flamme » (v6.3) : paliers de la série pompes + tractions, séries passées, cumuls.
+// Challenge « Défi » (v6.3) : paliers de la série pompes + tractions, séries passées, cumuls.
 import { state } from './db.js';
 import { addDays, diffDays, mondayOf } from './dates.js';
 import { currentStreak, dayValidated } from './streak.js';

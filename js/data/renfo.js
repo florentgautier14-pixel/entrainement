@@ -1,4 +1,5 @@
-// Séances de renfo A → E — contenu exact de l'annexe 1 (chaise romaine + tapis, zéro haltère).
+// Séances de renfo A → E (chaise romaine + tapis, zéro haltère).
+// v6.4 : 15 min maximum, ouverture comprise ; pompes et tractions seulement dans l'ouverture (OPENER).
 //
 // Règles de chrono :
 //  - exercice chronométré (time) : compte à rebours = sa durée ;
@@ -31,10 +32,9 @@ export const RENFO = {
     title: 'Poussée',
     focus: 'Pecs / triceps / épaules',
     blocks: [
-      { ex: 'dips', sets: 3, reps: 'max — garde 1-2 reps en réserve', work: 40, rest: 90 },
-      { ex: 'pompes', sets: 3, reps: '12-15 reps', work: 40, rest: 60 },
-      { ex: 'pike', sets: 3, reps: '8-10 reps', work: 40, rest: 60 },
-      { ex: 'planche', sets: 2, time: 45, rest: 45 },
+      { ex: 'dips', sets: 3, reps: 'max — garde 1-2 reps en réserve', work: 40, rest: 60 },
+      { ex: 'pike', sets: 2, reps: '8-10 reps', work: 40, rest: 60 },
+      { ex: 'planche', sets: 1, time: 45, rest: 30 },
       { ex: 'hollow', sets: 2, time: 25, rest: 30 },
     ],
   },
@@ -43,16 +43,15 @@ export const RENFO = {
     focus: 'Gainage, respiration, stabilité',
     blocks: [
       { ex: 'releves', sets: 3, reps: '12-15 reps', work: 45, rest: 60 },
-      { ex: 'plancheResp', sets: 3, time: 45, rest: 45 },
-      { ex: 'plancheLat', sets: 2, time: 30, perSide: true, rest: 30 },
-      { ex: 'deadbug', sets: 3, reps: '10 par côté', work: 40, rest: 45 },
+      { ex: 'plancheResp', sets: 2, time: 45, rest: 30 },
+      { ex: 'plancheLat', sets: 1, time: 30, perSide: true, rest: 30 },
+      { ex: 'deadbug', sets: 2, reps: '10 par côté', work: 40, rest: 30 },
     ],
   },
   C: {
     title: 'Tirage + abdos',
     focus: 'Dos / biceps / abdos',
     blocks: [
-      { ex: 'tractions', sets: 3, reps: 'selon niveau', work: 40, rest: 90 },
       { ex: 'australiennes', sets: 3, reps: '10-12 reps', work: 40, rest: 60 },
       { ex: 'relevesObl', sets: 2, reps: '8 par côté', work: 45, rest: 45 },
       { ex: 'crunchVelo', sets: 2, reps: '20 (10 par côté)', work: 40, rest: 30 },
@@ -62,10 +61,10 @@ export const RENFO = {
     title: 'Chaîne postérieure + core',
     focus: 'Fessiers / lombaires / abdos',
     blocks: [
-      { ex: 'pont', sets: 3, reps: '12-15 reps', work: 40, rest: 45 },
-      { ex: 'superman', sets: 3, reps: '15 reps', work: 30, rest: 45 },
+      { ex: 'pont', sets: 2, reps: '12-15 reps', work: 40, rest: 45 },
+      { ex: 'superman', sets: 2, reps: '15 reps', work: 30, rest: 30 },
       { ex: 'releves', sets: 3, reps: '10 reps', work: 40, rest: 60 },
-      { ex: 'birddog', sets: 3, reps: '10 par côté', work: 40, rest: 45 },
+      { ex: 'birddog', sets: 2, reps: '10 par côté', work: 40, rest: 30 },
     ],
   },
   E: {
@@ -75,21 +74,31 @@ export const RENFO = {
       rounds: 3,
       rest: 60,
       items: [
-        { ex: 'pompes', reps: '10 reps', work: 40 },
         { ex: 'dips', reps: '8 reps', work: 40 },
-        { ex: 'tractions', reps: 'max', work: 40 },
         { ex: 'planche', time: 30 },
       ],
     },
   },
 };
 
+/**
+ * Ouverture de chaque séance (v6.4) : les pompes puis les tractions du jour, enchaînées sans pause,
+ * puis une récup avant le travail spécialisé.
+ */
+export const OPENER = [
+  { ex: 'pompes', routine: 'push', reps: '20 d’affilée', work: 75 },
+  { ex: 'tractions', routine: 'pull', reps: 'max propre', work: 60 },
+];
+const OPENER_REST = 60;
+/** Durée annoncée d'une séance, ouverture comprise. */
+export const sessionDuration = (letter) => totalDuration(buildSteps(letter, { opener: OPENER }));
+
 export const LETTERS = Object.keys(RENFO);
 
 function workStep(item, sub, opts) {
   const ex = EXERCISES[item.ex];
   let target = item.time ? `${item.time} s` : item.reps;
-  if (item.ex === 'tractions' && opts.pullTarget) target = item.reps === 'max' ? `max · ${opts.pullTarget}` : opts.pullTarget;
+  if (item.ex === 'tractions' && opts.pullTarget && !item.routine) target = item.reps === 'max' ? `max · ${opts.pullTarget}` : opts.pullTarget;
   return {
     kind: 'work',
     ex: item.ex,
@@ -100,13 +109,19 @@ function workStep(item, sub, opts) {
     target,
     timed: !!item.time,
     duration: item.time || item.work,
+    routine: item.routine || null,
   };
 }
 
-/** Liste ordonnée des étapes (travail / récup) d'une séance. */
+/** Liste ordonnée des étapes (travail / récup) d'une séance. opts.opener = éléments d'OPENER à placer en tête. */
 export function buildSteps(letter, opts = {}) {
   const s = RENFO[letter];
   const steps = [];
+
+  if (opts.opener && opts.opener.length) {
+    opts.opener.forEach((it) => steps.push(workStep(it, 'D’entrée, d’une traite', opts)));
+    steps.push({ kind: 'rest', name: 'Récup', duration: OPENER_REST });
+  }
 
   if (s.blocks) {
     s.blocks.forEach((b, bi) => {
@@ -150,7 +165,8 @@ export function blockLines(letter, opts = {}) {
     if (b.ex === 'tractions' && opts.pullTarget) what = b.reps === 'max' ? `max (${opts.pullTarget})` : opts.pullTarget;
     return { ex: b.ex, timed: !!b.time, name: ex.name, what: b.sets ? `${b.sets} × ${what}` : what, fig: ex.fig, cue: ex.cue };
   };
-  return (s.blocks || s.circuit.items).map(fmt);
+  const opener = (opts.opener || []).map((b) => ({ ...fmt(b), what: b.reps, routine: b.routine }));
+  return [...opener, ...(s.blocks || s.circuit.items).map(fmt)];
 }
 
 /** Exercices en répétitions d'une séance (ceux dont on suit la progression). */

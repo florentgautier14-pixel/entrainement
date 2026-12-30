@@ -1120,7 +1120,7 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .j-rt-msg.ok { color: var(--done); font-weight: 650; }
 
 /* ============ La Flamme (v6.3) : série pompes + tractions ============ */
-.fl-title { margin: 6px 0 0; }
+.fl-title { margin: 6px 0 0; padding: 0 0 8px 4px; }
 .fl-hero { text-align: center; padding: 20px 16px 16px; }
 .fl-hero.lit { background: radial-gradient(circle at 50% 28%, rgba(var(--flame-rgb), .2), transparent 62%), var(--surface); border-color: rgba(var(--flame-rgb), .3); }
 .fl-ring { position: relative; width: 200px; height: 200px; margin: 0 auto 12px; }
