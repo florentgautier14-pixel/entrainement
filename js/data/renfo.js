@@ -62,7 +62,6 @@ export const RENFO = {
     focus: 'Fessiers / lombaires / abdos',
     blocks: [
       { ex: 'pont', sets: 2, reps: '12-15 reps', work: 40, rest: 45 },
-      { ex: 'superman', sets: 2, reps: '15 reps', work: 30, rest: 30 },
       { ex: 'releves', sets: 3, reps: '10 reps', work: 40, rest: 60 },
       { ex: 'birddog', sets: 2, reps: '10 par côté', work: 40, rest: 30 },
     ],
@@ -149,10 +148,10 @@ export function buildSteps(letter, opts = {}) {
 
 export const totalDuration = (steps) => steps.reduce((a, s) => a + s.duration, 0);
 
-/** Résumé lisible des exercices d'une séance (pour les listes). */
+/** Résumé lisible des exercices d'une séance, pompes et tractions du début comprises (pour les listes). */
 export function exerciseSummary(letter) {
   const s = RENFO[letter];
-  const items = s.blocks || s.circuit.items;
+  const items = [...OPENER, ...(s.blocks || s.circuit.items)];
   return items.map((b) => EXERCISES[b.ex].name.replace(' sur chaise romaine', '').replace(' suspendu', '')).join(' · ');
 }
 

@@ -98,6 +98,11 @@
 - [x] Chaque renfo guidé commence par les 20 pompes puis les tractions du jour, enchaînées, puis 1 min de récup et le travail spécialisé du jour. La validation de la séance note aussi la routine. Ce qui est déjà noté dans la journée n'est pas redemandé.
 - [x] Séances A à E allégées : 15 min maximum au total, plus de pompes ni de tractions classiques en dehors de l'ouverture.
 
+## Fait en v6.4.1
+
+- [x] Superman retiré de la séance D (Florent n'aime pas cet exercice).
+- [x] Pompes et tractions du début écrites dans la description de chaque séance de renfo.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).

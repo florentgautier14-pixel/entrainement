@@ -30,7 +30,8 @@ export function makeQuality(date, q, source = 'template') {
 }
 
 export function renfoDetail(letter) {
-  return `${RENFO[letter].focus} · ⏱ ${fmtDuration(sessionDuration(letter))}`;
+  const { focus } = RENFO[letter];
+  return `Pompes + tractions, puis ${focus[0].toLowerCase()}${focus.slice(1)} · ⏱ ${fmtDuration(sessionDuration(letter))}`;
 }
 
 export function makeRenfo(date, letter, source = 'template') {
