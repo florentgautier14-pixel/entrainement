@@ -63,6 +63,7 @@ export const RUN_TYPES = {
   efrepos: { label: 'EF ou repos', title: 'EF ou repos', detail: "Footing facile, ou repos si fatigué", km: 8, optional: true },
   ld: { label: 'Footing + lignes droites', title: 'Footing + lignes droites', detail: 'Footing + 6 lignes droites de 80 m', km: 8, optional: true },
   court: { label: 'Footing court', title: 'Footing court ou repos', detail: 'Au feeling, 30 min', km: 6, optional: true },
+  velo: { label: "🚴 Vélo d'intérieur", title: "Vélo d'intérieur", detail: 'Vélo souple à la place du footing, durée adaptée à la semaine', km: 9, optional: true },
   sl: { label: 'Sortie longue (dimanche)', sunday: true },
 };
 

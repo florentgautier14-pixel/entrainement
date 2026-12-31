@@ -1,7 +1,8 @@
 // Accueil : tout l'essentiel du jour sur un seul écran, sans défiler.
 import { getMeta, setMeta } from '../db.js';
 import { todayKey, mondayOf, weekKeys, addDays, weekday, fmtShort, fmtKm, JOURS } from '../dates.js';
-import { ensureWeek, sessionsOn, weekKm, getSession, markPlanned, restoreSession, setVariant, easeSession, restoreQuality } from '../planner.js';
+import { ensureWeek, sessionsOn, weekKm, weekBikeEq, getSession, markPlanned, restoreSession, setVariant, easeSession, restoreQuality } from '../planner.js';
+import { canBike, bikeEq, fmtMin } from '../bike.js';
 import { readiness } from '../readiness.js';
 import { SUNDAY_VARIANTS, SLOT_LABEL } from '../data/program.js';
 import { weekTarget } from '../plan.js';
@@ -9,7 +10,7 @@ import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { PUSHUPS, phaseInfo, lastWeekBest } from '../data/daily.js';
 import { currentStreak, bestStreak, dayValidated, getDaily, updateDaily } from '../streak.js';
 import { esc, refresh, haptic, toast, openSheet, sessionIcon, ICON_GEAR, ICON_REST, ICON_FLAME, ICON_COACH } from '../ui/components.js';
-import { doneFlow, openActions, openAdd, openFeel } from '../ui/session-sheet.js';
+import { doneFlow, openActions, openAdd, openFeel, openBike } from '../ui/session-sheet.js';
 import { isConnected } from '../strava/auth.js';
 import { summaryCard } from './forme.js';
 import { unreadInsights } from '../server.js';
@@ -32,6 +33,7 @@ function sessionRow(s) {
   const isRun = s.kind === 'run';
   const meta = [SLOT_LABEL[s.slot]];
   if (isRun) meta.push(`${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km`);
+  if (s.kind === 'bike') meta.push(fmtMin(s.min), `≈ ${fmtKm(bikeEq(s))} km de course`);
   if (s.status === 'done' && s.stravaId) meta.push('Strava ✓');
   if (s.kind === 'renfo') meta.push(s.detail.split('·').pop().trim());
   if (s.optional && s.status === 'planned') meta.push('facultatif');
@@ -55,7 +57,7 @@ function sessionRow(s) {
     <div class="tr-main" data-act="menu">
       <div class="tr-title">${esc(s.title)}</div>
       <div class="tr-meta">${meta.filter(Boolean).map(esc).join(' · ')}${chip}${feelChip}</div>
-      ${s.quality && s.status === 'planned' ? `<div class="tr-q">${esc(s.detail)}</div>` : ''}
+      ${(s.quality || s.kind === 'bike') && s.status === 'planned' ? `<div class="tr-q">${esc(s.detail)}</div>` : ''}
     </div>
     ${right}
   </div>`;
@@ -105,14 +107,17 @@ function readyPill(today) {
 function openReady(today) {
   const r = readiness(today);
   const q = sessionsOn(today).find((s) => s.kind === 'run' && s.status === 'planned' && (s.quality || s.eased));
+  const run = sessionsOn(today).find(canBike);
   const html = `<h3>${r.icon} ${r.label}</h3>
     <div class="sub">${esc(r.advice || '')}</div>
     <div class="ready-list">${r.reasons.map((x) => `<div class="rl ${x.level}"><span>${x.icon}</span><span>${esc(x.text)}</span></div>`).join('') || '<p class="muted">Pas assez de données pour l’instant.</p>'}</div>
     ${q && q.quality && r.level !== 'green' ? `<button class="btn primary full" data-a="ease">Remplacer « ${esc(q.title)} » par un footing</button>` : ''}
+    ${run && r.level !== 'green' ? '<button class="btn full" data-a="bike" style="margin-top:8px">🚴 Passer la séance à vélo…</button>' : ''}
     ${q && q.eased ? `<button class="btn full" data-a="unease">↩ Remettre « ${esc(q.eased.title)} »</button>` : ''}
     <p class="hint">Basé sur ta VFC, ton sommeil, ta FC de repos (Garmin), ta charge d'entraînement (Strava) et tes ressentis. Un repère, pas un ordre : écoute aussi tes sensations.</p>`;
   openSheet(html, (a, _el, sh) => {
     sh.close();
+    if (a === 'bike') return openBike(run);
     if (a === 'ease') { easeSession(q.id); toast('Séance allégée : footing facile aujourd’hui', { action: 'Annuler', onAction: () => { restoreQuality(q.id); refresh(); } }); }
     if (a === 'unease') restoreQuality(q.id);
     refresh();
@@ -222,35 +227,39 @@ function weekCard(today) {
   const mon = mondayOf(today);
   const keys = weekKeys(mon);
   const km = weekKm(mon);
+  const bike = weekBikeEq(mon);
   const days = keys.map((k) => {
     const ss = sessionsOn(k).filter((s) => s.status !== 'cancelled');
     return {
       k,
       km: ss.filter((s) => s.kind === 'run' && s.status === 'done').reduce((t, s) => t + (Number(s.km) || 0), 0),
+      bike: ss.filter((s) => s.status === 'done').reduce((t, s) => t + bikeEq(s), 0),
       renfo: ss.some((s) => s.kind === 'renfo' && s.status === 'done'),
       routine: dayValidated(k),
     };
   });
-  const max = Math.max(16, ...days.map((d) => d.km));
+  const max = Math.max(16, ...days.map((d) => d.km + d.bike));
   const KM_TARGET = weekTarget(mon);
   const pct = Math.min(100, (km / KM_TARGET.max) * 100);
+  const bikePct = Math.min(100 - pct, (bike / KM_TARGET.max) * 100);
   const markPct = (KM_TARGET.min / KM_TARGET.max) * 100;
-  const reached = km >= KM_TARGET.min;
+  const reached = km + bike >= KM_TARGET.min;
   const hasWx = !!getWeatherLoc();
 
   return `<div class="card wk wk2">
     <a class="wk2-link" href="#/semaine">
       <div class="wk2-top">
-        <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course</span></div>
+        <div class="wk2-total"><b>${fmtKm(km)}</b><span>km course${bike ? ` <em class="bk">+ ${fmtKm(bike)} à vélo</em>` : ''}</span></div>
         <div class="wk2-goal">
           <span class="wk2-gl">${phaseChip(mon, today)}${reached ? '✓ objectif atteint' : `objectif ${KM_TARGET.min}-${KM_TARGET.max} km`}</span>
-          <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i><b style="left:${markPct}%"></b></div>
+          <div class="wk2-prog ${reached ? 'ok' : ''}"><i style="width:${pct}%"></i>${bike ? `<i class="bk" style="width:${bikePct}%"></i>` : ''}<b style="left:${markPct}%"></b></div>
         </div>
       </div>
       <div class="wk2-bars">${days.map((d, i) => `
         <div class="wb ${d.k === today ? 'today' : ''} ${d.k > today ? 'future' : ''}">
           <span class="wb-km">${d.km ? fmtKm(d.km) : ''}</span>
           <div class="wb-track">
+            ${d.bike ? `<i class="wb-fill bk" style="height:${Math.max(8, ((d.km + d.bike) / max) * 100).toFixed(0)}%"></i>` : ''}
             ${d.km ? `<i class="wb-fill" style="height:${Math.max(8, (d.km / max) * 100).toFixed(0)}%"></i>` : ''}
           </div>
           <span class="wb-d">${JOURS[i].slice(0, 1)}</span>
@@ -276,6 +285,7 @@ function weekCard(today) {
 /** Code court d'une séance : SL, SG, EF, LD, EFc… ou la lettre du renfo. */
 function sessionCode(s) {
   if (s.kind === 'renfo') return { c: s.renfo || 'R', cls: 'renfo' };
+  if (s.kind === 'bike') return { c: 'VÉ', cls: 'bike' };
   if (s.quality) return { c: s.code || 'Q', cls: 'run q' };
   if (s.variant === 'solo') return { c: 'SL', cls: 'run main' };
   if (s.variant === 'groupe') return { c: 'SG', cls: 'run main' };
@@ -306,7 +316,7 @@ function openDay(k) {
 // Légende : seulement les codes présents cette semaine-là, en pastilles comme dans la grille.
 const CODE_TXT = {
   SL: 'sortie longue', SG: 'groupe', EF: 'footing', EFc: 'footing court', LD: 'lignes droites',
-  SE: 'seuil', VMA: 'vitesse', AS: 'allure course', 'CÔ': 'côtes', FK: 'fartlek', '🏁': 'course',
+  SE: 'seuil', VMA: 'vitesse', AS: 'allure course', 'CÔ': 'côtes', 'VÉ': 'vélo', FK: 'fartlek', '🏁': 'course',
 };
 
 function legend(keys) {

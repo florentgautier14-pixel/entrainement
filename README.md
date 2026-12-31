@@ -45,6 +45,7 @@ js/app.js            démarrage + navigation
 js/db.js             stockage IndexedDB + export/import
 js/dates.js          semaines lun→dim, formats FR
 js/planner.js        génération de la semaine, fait/décaler/annuler
+js/bike.js           équivalence course → vélo d'intérieur (durée, blocs, km équivalents)
 js/streak.js         série pompes + tractions
 js/challenge.js      page Défi : paliers, séries passées, cumuls
 js/data/             semaine type, séances A→E, phases tractions (contenu du Google Sheet)
@@ -59,7 +60,7 @@ js/views/            accueil, semaine, défi (flamme.js), renfo, lecteur guidé,
 - Tout se passe dans le navigateur (Strava accepte les appels directs) : pas de serveur.
   Compromis : le Client Secret est stocké sur le téléphone, envoyé uniquement à Strava, exclu des exports.
 - Synchro auto à l'ouverture (si > 15 min) : coche les séances de course (km réels), ajoute les sorties
-  non prévues, ignore vélo / elliptique. Première synchro : depuis le 1er janvier de l'an dernier.
+  non prévues, coche le vélo s'il est au programme du jour (v6.5), ignore l'elliptique. Première synchro : depuis le 1er janvier de l'an dernier.
 - Perfs : records par distance (best efforts Strava + saisie manuelle), top 3 de l'année,
   segments favoris ⭐ + segments courus souvent, avec écart au KOM (« à portée » ≤ 5 %).
 - Limite Strava : 100 requêtes / 15 min. L'analyse détaillée des sorties se fait par lots de 75 (segments rafraîchis une fois l'historique analysé).

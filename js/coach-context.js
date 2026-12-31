@@ -4,6 +4,7 @@ import { state, getMeta } from './db.js';
 import { todayKey, addDays, mondayOf, fmtDuration } from './dates.js';
 import { SUNDAY_VARIANTS } from './data/program.js';
 import { getWeekType, RUN_TYPES, planForCoach, weekTarget } from './plan.js';
+import { bikeEq } from './bike.js';
 import { currentVariant } from './data/variants.js';
 import { RENFO } from './data/renfo.js';
 import { phaseInfo } from './data/daily.js';
@@ -29,14 +30,15 @@ export function buildContext() {
   const sessions = [...state.sessions.values()]
     .filter((s) => s.date >= from && s.date <= addDays(today, 7))
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => ({ date: s.date, type: s.kind, qualite: s.quality ? s.detail : undefined, ressenti: s.rpe ? `${s.rpe}/10` : undefined, douleur: s.pain || undefined, titre: s.title, statut: s.status, renfo: s.renfo || undefined, km: s.kind === 'run' ? s.km : undefined, facultatif: !!s.optional }));
+    .map((s) => ({ date: s.date, type: s.kind, qualite: s.quality ? s.detail : undefined, ressenti: s.rpe ? `${s.rpe}/10` : undefined, douleur: s.pain || undefined, titre: s.title, statut: s.status, renfo: s.renfo || undefined, km: s.kind === 'run' ? s.km : undefined, velo: s.kind === 'bike' ? { minutes: s.min, detail: s.detail, equivalent_km_course: bikeEq(s), remplace: s.replaced ? s.replaced.title : undefined } : undefined, facultatif: !!s.optional }));
 
   const weeks = {};
   for (const s of sessions) {
     if (s.date > today) continue;
-    const w = (weeks[mondayOf(s.date)] ||= { semaine_du: mondayOf(s.date), course_prevue: 0, course_faite: 0, renfo_fait: 0, annulees: 0 });
+    const w = (weeks[mondayOf(s.date)] ||= { semaine_du: mondayOf(s.date), course_prevue: 0, course_faite: 0, velo_fait: 0, velo_equivalent_km: 0, renfo_fait: 0, annulees: 0 });
     if (s.statut === 'cancelled') w.annulees++;
     else if (s.type === 'run') { if (!s.facultatif) w.course_prevue++; if (s.statut === 'done') w.course_faite++; }
+    else if (s.type === 'bike') { if (s.statut === 'done') { w.velo_fait++; w.velo_equivalent_km += s.velo.equivalent_km_course; } }
     else if (s.type === 'renfo' && s.statut === 'done') w.renfo_fait++;
   }
 

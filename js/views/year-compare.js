@@ -4,8 +4,8 @@
 import { state, getMeta } from '../db.js';
 import { fromKey, fmtDayMonth, fmtKm, MOIS } from '../dates.js';
 import { esc } from '../ui/components.js';
+import { BIKE_SPORTS as BIKE } from '../bike.js';
 
-const BIKE = new Set(['Ride', 'VirtualRide', 'EBikeRide', 'MountainBikeRide', 'EMountainBikeRide', 'GravelRide', 'Velomobile', 'Handcycle']);
 const HIIT = new Set(['HighIntensityIntervalTraining', 'Crossfit']);
 
 const fmtH = (sec) => {
@@ -16,7 +16,7 @@ const fmtH = (sec) => {
 
 const SPORTS = {
   run: { label: '🏃 Course', cls: 'run', color: 'var(--run)', fmt: (v) => `${fmtKm(v)} km`, axis: (v) => `${Math.round(v)}` },
-  bike: { label: '🚴 Vélo', cls: 'bike', color: 'var(--done)', fmt: (v) => `${fmtKm(v)} km`, axis: (v) => `${Math.round(v)}` },
+  bike: { label: '🚴 Vélo', cls: 'bike', color: 'var(--bike)', fmt: (v) => `${fmtKm(v)} km`, axis: (v) => `${Math.round(v)}` },
   hiit: { label: '🔥 HIIT', cls: 'flame', color: 'var(--flame)', fmt: fmtH, axis: (v) => `${String(Math.round(v / 360) / 10).replace('.', ',')} h`, unit: 3600 },
 };
 

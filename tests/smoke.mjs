@@ -205,6 +205,75 @@ await page.fill('#rDate', '2027-04-04');
 await page.locator('[data-a="rsave"]').click();
 if ((await races())[0]?.date !== '2027-04-04') errors.push('Course test : ajout sans effet');
 
+// Vélo d'intérieur : avis selon l'intensité, aller-retour, Strava, vélo hebdo dans la semaine type.
+const velo = await page.evaluate(async () => {
+  const P = await import('./js/planner.js');
+  const B = await import('./js/bike.js');
+  const { state } = await import('./js/db.js');
+  const { setWeekDay, resetFutureWeeks, weekTarget } = await import('./js/plan.js');
+  const { applyToPlan } = await import('./js/strava/sync.js');
+  const { todayKey, mondayOf, addDays, weekKeys } = await import('./js/dates.js');
+  const out = [];
+  const mon = '2027-02-15';
+  P.ensureWeek(mon);
+  const day = (n) => P.sessionsOn(addDays(mon, n)).find((s) => s.kind !== 'renfo');
+  const [ef, q, sl] = [0, 1, 6].map(day);
+  if (B.bikeFit(ef).level !== 'good' || B.bikeFit(sl).level !== 'avoid' || !q.quality || B.bikeFit(q).level === 'good') out.push('avis selon l’intensité');
+  const snap = (s) => JSON.stringify([s.kind, s.title, s.detail, s.km, s.code, s.struct, s.quality]);
+  const before = snap(q);
+  P.replaceByBike(q.id);
+  const b = P.getSession(q.id);
+  if (b.kind !== 'bike' || !b.hard || b.quality || !/×/.test(b.detail)) out.push(`qualité à vélo ${JSON.stringify(b)}`);
+  P.restoreRun(q.id);
+  if (snap(P.getSession(q.id)) !== before) out.push('retour à la course');
+  // Vélo Strava deux fois plus court que prévu : séance cochée, moitié des km équivalents, 0 km de course.
+  P.replaceByBike(ef.id);
+  const act = { id: 9001, name: 'Zwift', sport: 'VirtualRide', run: false, date: ef.date, epoch: 1, km: 25, moving: P.getSession(ef.id).planMin * 30 };
+  state.activities.set(9001, act);
+  applyToPlan();
+  const f = P.getSession(ef.id);
+  if (f.status !== 'done' || f.stravaId !== 9001 || Math.abs(P.weekBikeEq(mon) - f.eq / 2) > 0.6 || P.weekKm(mon) !== 0) out.push(`Strava ${JSON.stringify(f)}`);
+  state.activities.delete(9001);
+  // Vélo fixe le mercredi : le volume de la semaine (course + équivalent) reste celui du plan.
+  const m2 = '2027-03-08';
+  const total = () => weekKeys(m2).flatMap(P.sessionsOn).reduce((t, s) => t + (s.kind === 'run' ? s.km : s.eq || 0), 0);
+  P.ensureWeek(m2);
+  const t0 = total();
+  setWeekDay(3, { run: 'velo' });
+  resetFutureWeeks(todayKey() < m2 ? todayKey() : mondayOf(m2));
+  P.ensureWeek(m2);
+  const w = P.sessionsOn(addDays(m2, 2)).find((s) => s.kind === 'bike');
+  if (!w || Math.abs(total() - t0) > 6) out.push(`vélo hebdo ${JSON.stringify(w)}, total ${t0} puis ${total()}, visé ${weekTarget(m2).max}`);
+  P.sessionsOn(todayKey()).filter((s) => s.kind !== 'renfo').forEach((s) => P.deleteSession(s.id));
+  P.addRun(todayKey());
+  return out;
+});
+errors.push(...velo.map((e) => `Vélo : ${e}`));
+// Le même parcours au doigt : remplacer, valider, retrouver le vélo dans la semaine et le journal.
+await page.goto('http://localhost:8080/#/semaine');
+await page.waitForTimeout(400);
+await page.goto('http://localhost:8080/#/');
+await page.waitForTimeout(400);
+const shot = (n) => process.env.SHOT_VELO && page.screenshot({ path: `${process.env.SHOT_VELO}-${n}.png` });
+await page.locator('.trow.run [data-act="menu"]').click();
+await page.locator('.sheet [data-a="bike"]').click();
+await shot('1');
+await page.locator('.sheet [data-a="same"]').click();
+await page.waitForTimeout(300);
+await shot('2');
+await page.locator('.trow.bike [data-act="toggle"]').click();
+await page.locator('.sheet [data-a="ok"]').click();
+await page.keyboard.press('Escape');
+await page.waitForTimeout(300);
+await shot('3');
+if (!/à vélo/.test(await page.locator('.wk2-total').innerText())) errors.push('Vélo : absent du total de la semaine');
+for (const r of ['journal', 'semaine', 'reglages', 'forme']) {
+  await page.goto(`http://localhost:8080/#/${r}`);
+  await page.waitForTimeout(400);
+  if (/Oups, erreur d'affichage/.test(await page.locator('#view').innerText())) errors.push(`Vélo : #/${r} en erreur`);
+  await shot(r);
+}
+
 await browser.close();
 server.close();
 if (errors.length) {

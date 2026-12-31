@@ -15,6 +15,7 @@
 
   --run: #62aef5;      --run-rgb: 98, 174, 245;     --run-bg: rgba(var(--run-rgb), .16);     --run-ink: #06213c;
   --renfo: #e583cd;    --renfo-rgb: 229, 131, 205;  --renfo-bg: rgba(var(--renfo-rgb), .16); --renfo-ink: #3a0a2e;
+  --bike: #ab9dff;     --bike-rgb: 171, 157, 255;   --bike-bg: rgba(var(--bike-rgb), .17);   --bike-ink: #1b1140;
   --flame: #f4ad4c;    --flame-rgb: 244, 173, 76;   --flame-bg: rgba(var(--flame-rgb), .16); --flame-ink: #3b2000;
   --done: #4fcb97;     --done-rgb: 79, 203, 151;    --done-bg: rgba(var(--done-rgb), .15);   --done-ink: #04291b;
   --danger: #ff7a6b;   --danger-rgb: 255, 122, 107;
@@ -77,6 +78,7 @@ body.immersive .tabbar { display: none; }
   border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
 }
 .run { --c: var(--run); --cbg: var(--run-bg); --cink: var(--run-ink); }
+.bike { --c: var(--bike); --cbg: var(--bike-bg); --cink: var(--bike-ink); }
 .renfo { --c: var(--renfo); --cbg: var(--renfo-bg); --cink: var(--renfo-ink); }
 .sess-head { display: flex; gap: 12px; align-items: flex-start; }
 .sess-ico {
@@ -886,7 +888,7 @@ textarea { width: 100%; min-height: 90px; background: var(--surface-2); color: v
 .home.fit6 .wk-codes .wn-tap { padding: 0; }
 
 /* ============ Journal : cumul de l'année (v4.4) ============ */
-.seg.bike { --c: var(--done); --cink: var(--done-ink); }
+.seg.bike { --c: var(--bike); --cink: var(--bike-ink); }
 .seg.flame { --c: var(--flame); --cink: var(--flame-ink); }
 .yc { padding: 12px; }
 .yc .seg button { font-size: 13px; padding: 8px 4px; }
@@ -1188,3 +1190,18 @@ body.ph-work .pl-fig { --fig-near: #fff0dd; --fig-torso: #ffd6a8; --fig-far: #d8
 .fl-lvl li.cur b { color: var(--gold); }
 .fl-lvl li.done small { color: var(--done); }
 .pl-already { margin: 10px 0 0; font-size: 14px; font-weight: 650; color: var(--done); }
+
+/* ============ Vélo d'intérieur (v6.5) ============ */
+.sc.bike { background: var(--bike-bg); color: var(--bike); }
+.jc-tags i.bike, .j-legend i.bike { background: var(--bike); }
+.wk2-total .bk { font-style: normal; font-weight: 700; color: var(--bike); white-space: nowrap; }
+.wk2-prog { display: flex; }
+.wk2-prog i.bk, .wk2-prog.ok i.bk, .wb-fill.bk { background: var(--bike); }
+.bike-fit { border-radius: 14px; padding: 11px 13px; margin-bottom: 10px; background: var(--surface-2); border-left: 4px solid var(--lv); font-size: 14px; }
+.bike-fit.good { --lv: var(--done); } .bike-fit.ok { --lv: var(--mid); } .bike-fit.avoid { --lv: var(--flame); }
+.bike-fit b, .bike-fit span { display: block; }
+.bike-opt { display: block; width: 100%; text-align: left; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; background: var(--bike-bg); border: 1px solid rgba(var(--bike-rgb), .4); }
+.bike-opt b { display: block; color: var(--bike); font-size: 16px; }
+.bike-opt span { display: block; font-size: 14px; margin: 2px 0; }
+.bike-opt small { color: var(--muted); font-size: 12.5px; }
+.bike .tr-q, .bike .r-q { color: var(--bike); }

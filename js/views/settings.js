@@ -81,7 +81,7 @@ function planSection() {
       <select id="qDay">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}" ${d === q ? 'selected' : ''}>${JOURS_L[d]}</option>`).join('')}</select></div>
     <div class="field"><div class="fl-l">Volume de référence<small>Km de course par semaine en entretien ; adapté selon la phase</small></div>
       <div style="display:flex;gap:6px;align-items:center"><input type="number" id="baseMin" value="${base.min}" min="5" max="200" style="width:64px"> à <input type="number" id="baseMax" value="${base.max}" min="5" max="200" style="width:64px"> km</div></div>
-    <div class="fl-l" style="display:block;font-weight:600;margin-top:6px">Semaine type<small style="display:block;font-weight:400">Course du midi et renfo du matin, jour par jour</small></div>
+    <div class="fl-l" style="display:block;font-weight:600;margin-top:6px">Semaine type<small style="display:block;font-weight:400">Course du midi et renfo du matin, jour par jour. Pour un vélo fixe chaque semaine, choisis « Vélo d'intérieur » : le mercredi est le mieux placé, au lendemain de la séance de qualité.</small></div>
     <div class="wt-grid">${[1, 2, 3, 4, 5, 6, 7].map((wd) => `<span class="wt-d">${JOURS_L[wd].slice(0, 3)}</span>${sel(wd, week[wd].run)}${ren(wd, week[wd].renfo)}`).join('')}</div>
     <button class="btn small full" data-act="plan-apply" style="margin-top:10px">Appliquer aux semaines à venir</button>
   </div>`;

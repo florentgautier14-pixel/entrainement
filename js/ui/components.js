@@ -52,8 +52,9 @@ export const ICON_GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 
 // Icônes dessinées (v6) : prennent la couleur du texte autour.
 export const ICON_RUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="4.2" r="1.9"/><path d="M7 9.5l3.6-2.2 3.6 1.7-2.4 5 3.4 2.6-1 4.6M11.4 14.2L9.6 17.6l-4.6.6M14.2 9l2.2 2.6 3.1-.5"/></svg>';
+export const ICON_BIKE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.7"/><circle cx="18.5" cy="16.5" r="3.7"/><path d="M5.5 16.5L9 9.5h6.5l-4 7h-6M9 9.5l2.5 7M15 6h2.2l1.3 10.5M7.5 7h3"/></svg>';
 export const ICON_RENFO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8.5 12h7M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5"/></svg>';
 export const ICON_REST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
 export const ICON_FLAME = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 1.5c.8 4.2 6 6.7 6 13a7 7 0 0 1-14 0c0-3.5 1.7-5.7 3.4-7.3-.1 2.7.9 4.3 2.5 4.9C10.1 8 11.8 4.5 13 1.5z"/></svg>';
 export const ICON_COACH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8 8 0 0 1-11.7 7.1L4 20.5l1.4-4.6A8 8 0 1 1 20.5 12z"/><path d="M12.5 8.3l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1z" fill="currentColor" stroke="none"/></svg>';
-export const sessionIcon = (kind) => (kind === 'run' ? ICON_RUN : ICON_RENFO);
+export const sessionIcon = (kind) => (kind === 'run' ? ICON_RUN : kind === 'bike' ? ICON_BIKE : ICON_RENFO);
