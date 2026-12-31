@@ -2,11 +2,13 @@
 import {
   markDone, markPlanned, cancelSession, restoreSession, moveSession, setKm, deleteSession,
   ensureWeek, addRun, addSundayLike, addRenfo, suggestedRenfo, setFeel, getSession, markWatch,
+  addBike, replaceByBike, restoreRun, setMin, sessionsOn,
 } from '../planner.js';
 import { SUNDAY_VARIANTS } from '../data/program.js';
 import { LETTERS } from '../data/renfo.js';
 import { JOURS, fromKey, weekday, weekKeys, mondayOf, addDays, todayKey, fmtShort, fmtWeekRange, fmtKm } from '../dates.js';
 import { openSheet, toast, refresh, esc, haptic } from './components.js';
+import { canBike, bikeFit, bikeFor, bikeEq, fmtMin } from '../bike.js';
 import { canSendToWatch, sendToWatch } from '../health/watch.js';
 
 const opt = (a, icon, label, cls = '') => `<button class="opt ${cls}" data-a="${a}"><span class="oi">${icon}</span>${label}</button>`;
@@ -18,6 +20,9 @@ export function openActions(s) {
   if (s.status === 'done') o.push(opt('undone', '↺', 'Marquer comme non faite'));
   if (s.kind === 'renfo' && s.status !== 'cancelled') o.push(opt('guide', '▶', 'Lancer en mode guidé'));
   if (s.status === 'planned' && canSendToWatch(s)) o.push(opt('watch', '⌚', s.watchAt ? 'Renvoyer sur ma montre (déjà envoyée)' : 'Envoyer sur ma montre'));
+  if (canBike(s)) o.push(opt('bike', '🚴', 'Remplacer par du vélo…'));
+  if (s.kind === 'bike' && s.status === 'planned' && s.replaced) o.push(opt('unbike', '🏃', `Revenir à la course : ${esc(s.replaced.title)}`));
+  if (s.kind === 'bike' && s.status === 'done') o.push(opt('min', '⏱', 'Modifier la durée'));
   if (s.kind === 'run' && s.status === 'done') o.push(opt('km', '📏', 'Modifier les km'));
   if (s.status === 'done') o.push(opt('feel', '🥵', s.rpe ? `Ressenti : ${s.rpe}/10${s.pain ? ` · douleur ${s.pain}` : ''}` : 'Noter le ressenti'));
   if (s.status !== 'cancelled') o.push(opt('move', '📅', 'Décaler à un autre jour…'));
@@ -32,6 +37,9 @@ export function openActions(s) {
     else if (a === 'undone') { markPlanned(s.id); refresh(); }
     else if (a === 'guide') location.hash = `#/renfo/${s.renfo}`;
     else if (a === 'km') openKm(s, false);
+    else if (a === 'bike') openBike(s);
+    else if (a === 'unbike') { restoreRun(s.id); refresh(); toast('Séance de course remise'); }
+    else if (a === 'min') openMin(s, false);
     else if (a === 'feel') openFeel(s);
     else if (a === 'watch') {
       toast('Envoi vers Intervals.icu…');
@@ -56,10 +64,62 @@ export function openActions(s) {
 export function doneFlow(s) {
   haptic(20);
   if (s.kind === 'run') return openKm(s, true);
+  if (s.kind === 'bike') return openMin(s, true);
   markDone(s.id);
   refresh();
   toast('Bravo, séance faite 💪', { action: 'Annuler', onAction: () => { markPlanned(s.id); refresh(); } });
   openFeel(getSession(s.id));
+}
+
+const FIT = { good: ['🟢', 'Bon remplacement'], ok: ['🟡', 'Possible de temps en temps'], avoid: ['🟠', 'Plutôt à garder en course'] };
+
+/** Remplacer une course par du vélo : avis selon l'intensité et séance équivalente. */
+export function openBike(s) {
+  const fit = bikeFit(s);
+  const same = bikeFor(s);
+  const soft = same.hard ? bikeFor({ ...s, km: Math.min(8, s.km) }, { soft: true }) : null;
+  const other = weekKeys(mondayOf(s.date)).flatMap(sessionsOn).some((x) => x.kind === 'bike' && x.status !== 'cancelled');
+  const card = (a, b) => `<button class="bike-opt" data-a="${a}"><b>${esc(b.title)} · ${fmtMin(b.min)}</b><span>${esc(b.detail)}</span><small>Compte pour ~${fmtKm(b.eq)} km dans ton objectif de la semaine</small></button>`;
+  openSheet(`<h3>Remplacer par du vélo</h3>
+    <div class="sub">${esc(s.title)} · ${fmtShort(s.date)}</div>
+    <div class="bike-fit ${fit.level}"><b>${FIT[fit.level][0]} ${FIT[fit.level][1]}</b><span>${esc(fit.text)}</span></div>
+    ${other ? '<p class="hint">Tu as déjà un vélo cette semaine. Au-delà d’un, garde plutôt la course, sauf douleur.</p>' : ''}
+    ${card('same', same)}${soft ? card('soft', soft) : ''}
+    <p class="hint">À vélo, le cœur monte souvent moins haut qu’en courant : règle-toi sur l’effort ressenti, et note les watts pour comparer d’une séance à l’autre.</p>`, (a, _el, sh) => {
+    sh.close();
+    replaceByBike(s.id, { soft: a === 'soft' });
+    haptic(15);
+    refresh();
+    toast('Séance passée à vélo 🚴', { action: 'Annuler', onAction: () => { restoreRun(s.id); refresh(); } });
+  });
+}
+
+/** Durée d'une séance de vélo (à la validation, ou après coup). */
+export function openMin(s, marking) {
+  let min = Number(s.min) || 45;
+  const html = () => `<h3>${marking ? 'Bien joué ! 🚴' : 'Durée'}</h3>
+    <div class="sub">Temps passé sur le vélo · compte pour ~${fmtKm(bikeEq({ ...s, min }))} km dans l’objectif de la semaine</div>
+    <div class="km-edit bike">
+      <button data-a="minus" aria-label="Moins 5 minutes">−</button>
+      <div class="val">${min}<small> min</small></div>
+      <button data-a="plus" aria-label="Plus 5 minutes">+</button>
+    </div>
+    <div class="chips">${[30, 45, 60, 75, 90].map((v) => `<button data-a="set" data-v="${v}">${v}</button>`).join('')}</div>
+    <button class="btn primary full" data-a="ok">✓ Valider</button>`;
+  openSheet(html(), (a, el, sh) => {
+    if (a === 'minus') min = Math.max(5, min - 5);
+    else if (a === 'plus') min += 5;
+    else if (a === 'set') min = Number(el.dataset.v);
+    else if (a === 'ok') {
+      sh.close();
+      if (!marking) { setMin(s.id, min); return refresh(); }
+      markDone(s.id, { min });
+      toast(`Vélo fait · ${fmtMin(min)}`, { action: 'Annuler', onAction: () => { markPlanned(s.id); setMin(s.id, s.min); refresh(); } });
+      refresh();
+      return openFeel(getSession(s.id));
+    }
+    sh.set(html());
+  });
 }
 
 export const PAIN_ZONES = ['mollet', 'genou', "tendon d'Achille", 'pied', 'hanche', 'ischio', 'dos', 'épaule'];
@@ -171,6 +231,7 @@ export function openAdd(date) {
     <h3>Ajouter une séance</h3>
     <div class="sub">${fmtShort(date)}</div>
     ${opt('run', '🏃', 'Footing')}
+    ${opt('bike', '🚴', 'Vélo d’intérieur')}
     ${opt('solo', '☀️', SUNDAY_VARIANTS.solo.title)}
     ${opt('groupe', '👥', SUNDAY_VARIANTS.groupe.title)}
     <div class="grid-label">Renfo</div>
@@ -179,6 +240,7 @@ export function openAdd(date) {
   openSheet(html, (a, el, sh) => {
     sh.close();
     if (a === 'run') addRun(date);
+    else if (a === 'bike') addBike(date);
     else if (a === 'solo' || a === 'groupe') addSundayLike(date, a);
     else if (a === 'renfo') addRenfo(date, el.dataset.l || suggestedRenfo(date));
     refresh();

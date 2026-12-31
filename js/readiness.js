@@ -7,15 +7,16 @@
 // Feu du jour : VFC, sommeil de la nuit, FC de repos, charge, douleurs et ressentis récents.
 import { state } from './db.js';
 import { addDays, mondayOf } from './dates.js';
+import { BIKE_SPORTS } from './bike.js';
 import { latest, series, mean, hrvStatus } from './health/stats.js';
 
-const EST_PER_MIN = { run: 0.25, hiit: 0.15, other: 0.1 };
+const EST_PER_MIN = { run: 0.25, bike: 0.2, hiit: 0.15, other: 0.1 };
 
 /** Charge d'une activité (effort relatif Strava, sinon estimée). */
 export function activityLoad(a) {
   if (a.effort != null && a.effort > 0) return a.effort;
   const min = (a.moving || 0) / 60;
-  const k = a.run ? EST_PER_MIN.run : /HighIntensity|Crossfit|Workout|Weight/.test(a.sport || '') ? EST_PER_MIN.hiit : EST_PER_MIN.other;
+  const k = a.run ? EST_PER_MIN.run : BIKE_SPORTS.has(a.sport) ? EST_PER_MIN.bike : /HighIntensity|Crossfit|Workout|Weight/.test(a.sport || '') ? EST_PER_MIN.hiit : EST_PER_MIN.other;
   return Math.round(min * k);
 }
 
@@ -130,8 +131,8 @@ export function readiness(today) {
   reasons.sort((a, b) => LEVEL[b.level] - LEVEL[a.level]);
   const META = {
     green: { label: 'Feu vert', icon: '🟢', advice: 'Tout est au vert : fais ta séance comme prévu.' },
-    orange: { label: 'Feu orange', icon: '🟠', advice: 'Un ou deux signaux de fatigue : séance de qualité possible mais sans forcer, ou remplace-la par un footing.' },
-    red: { label: 'Feu rouge', icon: '🔴', advice: 'Ton corps demande du repos : footing très facile ou repos aujourd’hui.' },
+    orange: { label: 'Feu orange', icon: '🟠', advice: 'Un ou deux signaux de fatigue : séance de qualité possible mais sans forcer, ou remplace-la par un footing ou du vélo souple.' },
+    red: { label: 'Feu rouge', icon: '🔴', advice: 'Ton corps demande du repos : footing très facile, vélo souple ou repos aujourd’hui.' },
   };
   return { level, ...META[level], reasons };
 }

@@ -4,6 +4,7 @@
 import { state, getMeta } from '../db.js';
 import { todayKey, toKey, fromKey, addDays, weekday, mondayOf, fmtShort, fmtKm, fmtDuration, JOURS, MOIS } from '../dates.js';
 import { sessionsOn } from '../planner.js';
+import { fmtMin, bikeEq } from '../bike.js';
 import { isValidated, currentStreak, getDaily, updateDaily } from '../streak.js';
 import { PUSHUPS } from '../data/daily.js';
 import { esc, openSheet, refresh, haptic } from '../ui/components.js';
@@ -32,15 +33,17 @@ function dayInfo(k, idx) {
   const ss = sessionsOn(k);
   const runs = ss.filter((s) => s.kind === 'run' && s.status === 'done');
   const renfos = ss.filter((s) => s.kind === 'renfo' && s.status === 'done');
+  const bikes = ss.filter((s) => s.kind === 'bike' && s.status === 'done');
   const planned = ss.filter((s) => s.status === 'planned');
   const acts = idx.byDate.get(k) || [];
   const extraRuns = acts.filter((a) => a.run && !idx.linked.has(a.id));
-  const others = acts.filter((a) => !a.run);
+  const others = acts.filter((a) => !a.run && !bikes.some((s) => s.stravaId === a.id));
   const daily = state.daily.get(k);
   const km = runs.reduce((t, s) => t + (Number(s.km) || 0), 0) + extraRuns.reduce((t, a) => t + a.km, 0);
   return {
-    runs, renfos, planned, extraRuns, others, daily, km,
+    runs, bikes, renfos, planned, extraRuns, others, daily, km,
     ran: runs.length + extraRuns.length > 0,
+    bike: bikes.length > 0,
     renfo: renfos.length > 0,
     routine: isValidated(daily),
   };
@@ -70,7 +73,7 @@ function cell(k, info, today, inMonth) {
   return `<button class="${cls}" data-day="${k}"${style}>
     <span class="jc-n">${fromKey(k).getDate()}</span>
     <span class="jc-km">${info.km ? fmtKm(info.km) : ''}</span>
-    <span class="jc-tags"><i class="${info.renfo ? 'renfo' : ''}"></i><i class="${info.routine ? 'flame' : ''}"></i></span>
+    <span class="jc-tags">${info.bike ? '<i class="bike"></i>' : ''}<i class="${info.renfo ? 'renfo' : ''}"></i><i class="${info.routine ? 'flame' : ''}"></i></span>
   </button>`;
 }
 
@@ -107,12 +110,13 @@ function dayHtml(k, idx) {
   const lines = [];
   info.runs.forEach((s) => lines.push(`<div class="jr run"><span>🏃</span><div><b>${esc(s.title)}</b><small>${fmtKm(s.km)} km${s.stravaName && s.stravaName !== s.title ? ` · « ${esc(s.stravaName)} »` : ''}${s.stravaId ? ' · Strava ✓' : ''}</small></div></div>`));
   info.extraRuns.forEach((a) => lines.push(`<div class="jr run"><span>🏃</span><div><b>${esc(a.name)}</b><small>${fmtKm(a.km)} km · ${fmtDuration(a.moving)} · Strava</small></div></div>`));
+  info.bikes.forEach((s) => lines.push(`<div class="jr"><span>🚴</span><div><b>${esc(s.title)}</b><small>${fmtMin(s.min)} · ≈ ${fmtKm(bikeEq(s))} km de course${s.stravaId ? ' · Strava ✓' : ''}</small></div></div>`));
   info.renfos.forEach((s) => {
     const log = state.logs.find((l) => l.date === k && l.letter === s.renfo);
     lines.push(`<div class="jr renfo"><span>💪</span><div><b>${esc(s.title)}</b><small>${log ? `Guidée · ${fmtDuration(log.durationSec)}` : 'Faite'}</small></div></div>`);
   });
   info.others.forEach((a) => lines.push(`<div class="jr other"><span>${SPORT_ICON[a.sport] || '•'}</span><div><b>${esc(a.name)}</b><small>${a.km ? `${fmtKm(a.km)} km · ` : ''}${fmtDuration(a.moving)} · hors course</small></div></div>`));
-  info.planned.forEach((s) => lines.push(`<div class="jr planned"><span>${s.kind === 'run' ? '🏃' : '💪'}</span><div><b>${esc(s.title)}</b><small>${k < todayKey() ? 'prévue, non faite' : 'prévue'}</small></div></div>`));
+  info.planned.forEach((s) => lines.push(`<div class="jr planned"><span>${s.kind === 'run' ? '🏃' : s.kind === 'bike' ? '🚴' : '💪'}</span><div><b>${esc(s.title)}</b><small>${k < todayKey() ? 'prévue, non faite' : 'prévue'}</small></div></div>`));
 
   return `
     <h3>${fmtShort(k)}</h3>
@@ -283,7 +287,7 @@ export function render(el) {
       <div class="jg">${rows.join('')}</div>
       <div class="j-legend">
         <span class="j-scale">0 <i style="--h:.18"></i><i style="--h:.4"></i><i style="--h:.6"></i><i style="--h:.8"></i> 16+ km</span>
-        <span><i class="renfo"></i>Renfo</span><span><i class="flame"></i>Routine</span>
+        <span><i class="bike"></i>Vélo</span><span><i class="renfo"></i>Renfo</span><span><i class="flame"></i>Routine</span>
       </div>
     </div>
 

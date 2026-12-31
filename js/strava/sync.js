@@ -7,7 +7,8 @@
 import { state, getMeta, setMeta, saveActivities, clearActivities } from '../db.js';
 import { api, parseTime, RateLimitError } from './api.js';
 import { getStrava, saveStrava, isConnected } from './auth.js';
-import { ensureWeek, sessionsOn, linkActivity, addFromStrava, linkRenfo } from '../planner.js';
+import { ensureWeek, sessionsOn, linkActivity, addFromStrava, linkRenfo, linkBike } from '../planner.js';
+import { BIKE_SPORTS } from '../bike.js';
 import { mondayOf } from '../dates.js';
 
 export const RUN_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
@@ -103,6 +104,12 @@ export function applyToPlan() {
     else addFromStrava(a);
     n++;
   }
+
+  // Vélo Strava : coche la séance de vélo du jour s'il y en a une (sinon la sortie reste « hors course »).
+  const rides = [...state.activities.values()]
+    .filter((a) => BIKE_SPORTS.has(a.sport) && a.date >= start && (a.moving || 0) >= 600 && !linked.has(a.id) && !ignored.has(a.id))
+    .sort((a, b) => a.epoch - b.epoch);
+  for (const a of rides) if (linkBike(a)) n++;
 
   // HIIT Strava = renfo de l'appli (A à E) : coche le renfo du jour.
   const hiit = [...state.activities.values()]

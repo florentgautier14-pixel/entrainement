@@ -1,8 +1,9 @@
 // Ma semaine : 7 cartes jour, check rapide, menu par séance, glisser-déposer (appui long).
 import { getMeta } from '../db.js';
 import { todayKey, mondayOf, weekKeys, addDays, fromKey, fmtWeekRange, fmtShort, fmtKm, JOURS_LONG } from '../dates.js';
-import { ensureWeek, sessionsOn, weekKm, getSession, moveSession, markPlanned } from '../planner.js';
+import { ensureWeek, sessionsOn, weekKm, weekBikeEq, getSession, moveSession, markPlanned } from '../planner.js';
 import { SLOT_LABEL } from '../data/program.js';
+import { bikeEq, fmtMin } from '../bike.js';
 import { weekTarget } from '../plan.js';
 import { phaseChip, openPlan } from '../ui/plan-sheet.js';
 import { shareWeek } from '../ui/share.js';
@@ -18,13 +19,14 @@ export const setWeek = (mon) => { weekMon = mon; };
 function row(s) {
   const meta = [SLOT_LABEL[s.slot]];
   if (s.kind === 'run') meta.push(`${s.status === 'done' ? '' : '~'}${fmtKm(s.km)} km`);
+  if (s.kind === 'bike') meta.push(fmtMin(s.min), `≈ ${fmtKm(bikeEq(s))} km de course`);
   if (s.optional && s.status === 'planned') meta.push('facultatif');
   if (s.status === 'cancelled') meta.push('annulée');
   if (s.stravaId) meta.push('Strava ✓');
   if (s.date !== s.origDate && s.status !== 'cancelled') meta.push(`décalée du ${fmtShort(s.origDate)}`);
   return `<div class="row ${s.kind} ${s.status} ${s.optional ? 'optional' : ''}" data-id="${s.id}" data-drag>
     <span class="r-ico">${sessionIcon(s.kind)}</span>
-    <div class="r-main"><div class="r-title">${s.quality ? `<i class="sc run q">${esc(s.code || 'Q')}</i> ` : ''}${esc(s.title)}</div><div class="r-meta">${meta.filter(Boolean).join(' · ')}</div>${s.quality && s.status === 'planned' ? `<div class="r-q">${esc(s.detail)}</div>` : ''}</div>
+    <div class="r-main"><div class="r-title">${s.quality ? `<i class="sc run q">${esc(s.code || 'Q')}</i> ` : ''}${esc(s.title)}</div><div class="r-meta">${meta.filter(Boolean).join(' · ')}</div>${(s.quality || s.kind === 'bike') && s.status === 'planned' ? `<div class="r-q">${esc(s.detail)}</div>` : ''}</div>
     ${s.status === 'cancelled' ? '' : `<button class="r-check" data-act="toggle" aria-label="Cocher">✓</button>`}
   </div>`;
 }
@@ -52,6 +54,7 @@ export function render(el) {
 
   const days = weekKeys(weekMon);
   const km = weekKm(weekMon);
+  const bike = weekBikeEq(weekMon);
   const all = days.flatMap(sessionsOn);
   const runsDone = all.filter((s) => s.kind === 'run' && s.status === 'done').length;
   const renfoDone = all.filter((s) => s.kind === 'renfo' && s.status === 'done').length;
@@ -64,7 +67,7 @@ export function render(el) {
       <button class="icon-btn" data-act="prev" aria-label="Semaine précédente">‹</button>
       <div class="wk-title">
         <b>${fmtWeekRange(weekMon)}</b>
-        <small>${fmtKm(km)} km (obj. ${target.min}-${target.max}) · ${runsDone} sortie${runsDone > 1 ? 's' : ''} · ${renfoDone} renfo</small>
+        <small>${fmtKm(km)} km${bike ? ` + ${fmtKm(bike)} à vélo` : ''} (obj. ${target.min}-${target.max}) · ${runsDone} sortie${runsDone > 1 ? 's' : ''} · ${renfoDone} renfo</small>
       </div>
       <button class="icon-btn" data-act="next" aria-label="Semaine suivante">›</button>
     </div>

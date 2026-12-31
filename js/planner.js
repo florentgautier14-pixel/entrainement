@@ -3,13 +3,14 @@
 import { state, saveSession, removeSession, getMeta, setMeta } from './db.js';
 import { SUNDAY_VARIANTS, RUN_SLOT } from './data/program.js';
 import { getWeekType, RUN_TYPES, qualityDayFor, qualityFor, sundayFor, raceSession, testSession, raceOn, recoveringFrom, phaseOf, getGoal, weekTarget } from './plan.js';
+import { bikeFor, bikeEq } from './bike.js';
 import { RENFO, sessionDuration } from './data/renfo.js';
 import { weekKeys, weekday, addDays, fmtDuration, mondayOf } from './dates.js';
 
 const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-const KIND_ORDER = { run: 0, renfo: 1 };
+const KIND_ORDER = { run: 0, bike: 0, renfo: 1 };
 
 function base(date, extra) {
   return { id: uid(), date, origDate: date, status: 'planned', createdAt: Date.now(), ...extra };
@@ -27,6 +28,23 @@ export function makeSunday(date, variant, source = 'template') {
 /** Séance de qualité (fractionné, seuil, allure spécifique…) ou course objectif. */
 export function makeQuality(date, q, source = 'template') {
   return base(date, { kind: 'run', quality: true, code: q.code, struct: q.s || null, slot: q.slot || RUN_SLOT, title: q.title, detail: q.detail, km: q.km, optional: false, source });
+}
+
+/** Champs d'une séance de vélo à la place d'une course ; `replaced` permet de revenir en arrière. */
+function bikeFields(run, opts) {
+  const { title, detail, min, eq, hard } = bikeFor(run, opts);
+  const { kind, km, code, struct, variant, quality, eased, optional } = run;
+  return {
+    kind: 'bike', title, detail, min, planMin: min, eq, hard, km: null,
+    quality: false, code: null, struct: null, variant: null, eased: null,
+    replaced: { kind, title: run.title, detail: run.detail, km, code, struct, variant, quality, eased, optional },
+  };
+}
+
+/** Vélo prévu dans la semaine type (à la place d'un footing) ou ajouté à la main. */
+export function makeBike(date, r, source = 'template') {
+  const run = makeRun(date, r, source);
+  return { ...run, ...bikeFields(run, { soft: true }) };
 }
 
 export function renfoDetail(letter) {
@@ -89,6 +107,7 @@ export function ensureWeek(mon) {
     else if (test) saveSession(makeQuality(date, testSession(test)));
     else if (quality && wd === qDay) saveSession(makeQuality(date, quality));
     else if (t.run === 'sl') saveSession(makeSunday(date, variant));
+    else if (t.run === 'velo') saveSession(makeBike(date, easyRun(RUN_TYPES.ef, date)));
     else if (RUN_TYPES[t.run] && RUN_TYPES[t.run].title) {
       // Semaine légère (récup, affûtage, course) : footings plus courts ; prépa : plus longs.
       saveSession(makeRun(date, easyRun(RUN_TYPES[t.run], date)));
@@ -125,6 +144,21 @@ export const restoreSession = (id) => update(id, { status: 'planned' });
 export const moveSession = (id, date) => update(id, { date });
 export const setKm = (id, km) => update(id, { km });
 
+export const setMin = (id, min) => update(id, { min });
+
+/** Remplace une course prévue par du vélo (soft : version souple d'une séance de qualité). */
+export function replaceByBike(id, opts) {
+  const s = state.sessions.get(id);
+  return s && s.kind === 'run' ? update(id, bikeFields(s, opts)) : null;
+}
+
+/** Remet la course d'origine. */
+export function restoreRun(id) {
+  const s = state.sessions.get(id);
+  if (!s || !s.replaced) return null;
+  return update(id, { ...s.replaced, replaced: null, min: null, planMin: null, eq: null, hard: false });
+}
+
 export function setVariant(id, variant) {
   const s = state.sessions.get(id);
   const v = s ? sundayFor(mondayOf(s.date), variant) : SUNDAY_VARIANTS[variant];
@@ -151,6 +185,15 @@ export function linkActivity(id, a) {
     stravaId: a.id,
     stravaName: a.name,
   });
+}
+
+/** Associe une sortie vélo Strava à la séance de vélo du jour. Renvoie false s'il n'y en a pas. */
+export function linkBike(a) {
+  const ss = sessionsOn(a.date).filter((s) => s.kind === 'bike' && s.status !== 'cancelled' && !s.stravaId);
+  const target = ss.find((s) => s.status === 'done') || ss.find((s) => s.status === 'planned');
+  if (!target) return false;
+  update(target.id, { status: 'done', doneAt: target.doneAt || Date.now(), min: Math.round((a.moving || a.elapsed) / 60), stravaId: a.id, stravaName: a.name });
+  return true;
 }
 
 /**
@@ -202,6 +245,12 @@ export function addRun(date) {
   return s;
 }
 
+export function addBike(date) {
+  const s = makeBike(date, RUN_TYPES.ef, 'manual');
+  saveSession(s);
+  return s;
+}
+
 export function addSundayLike(date, variant) {
   const s = makeSunday(date, variant, 'manual');
   saveSession(s);
@@ -222,6 +271,12 @@ export function weekKm(mon) {
     if (s.kind === 'run' && s.status === 'done' && days.has(s.date)) km += Number(s.km) || 0;
   }
   return km;
+}
+
+/** Vélo fait sur la semaine, en km de course équivalents (jamais mélangé aux vrais km). */
+export function weekBikeEq(mon) {
+  const eq = weekKeys(mon).flatMap(sessionsOn).filter((s) => s.status === 'done').reduce((t, s) => t + bikeEq(s), 0);
+  return Math.round(eq * 10) / 10;
 }
 
 /** Lettre de renfo proposée pour une date (semaine type, sinon A). */

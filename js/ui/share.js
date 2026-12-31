@@ -2,6 +2,7 @@
 // menu de partage du téléphone (WhatsApp…), ou téléchargée si le partage n'est pas possible.
 import { weekKeys, fmtWeekRange, fmtKm, JOURS } from '../dates.js';
 import { sessionsOn, weekKm } from '../planner.js';
+import { fmtMin } from '../bike.js';
 import { dayValidated, currentStreak } from '../streak.js';
 import { weekTarget } from '../plan.js';
 import { toast } from './components.js';
@@ -30,6 +31,7 @@ function draw(mon, today) {
   });
   const km = weekKm(mon);
   const runs = weekKeys(mon).flatMap(sessionsOn).filter((s) => s.kind === 'run' && s.status === 'done').length;
+  const bikeMin = weekKeys(mon).flatMap(sessionsOn).filter((s) => s.kind === 'bike' && s.status === 'done').reduce((t, s) => t + (s.min || 0), 0);
   const renfos = days.filter((d) => d.renfo).length;
   const routine = days.filter((d) => d.routine).length;
   const t = weekTarget(mon);
@@ -65,9 +67,9 @@ function draw(mon, today) {
     g.textAlign = 'left';
   });
 
-  g.font = font(700, 40); g.fillStyle = '#f8f1f4';
+  g.font = font(700, bikeMin ? 34 : 40); g.fillStyle = '#f8f1f4';
   const streak = currentStreak(today).count;
-  g.fillText(`🏃 ${runs} sortie${runs > 1 ? 's' : ''}   💪 ${renfos} renfo${renfos > 1 ? 's' : ''}   🔥 ${routine}/7 routine${streak > 1 ? ` · série ${streak} j` : ''}`, 80, 1000);
+  g.fillText(`🏃 ${runs} sortie${runs > 1 ? 's' : ''}${bikeMin ? `   🚴 ${fmtMin(bikeMin)}` : ''}   💪 ${renfos} renfo${renfos > 1 ? 's' : ''}   🔥 ${routine}/7 routine${streak > 1 ? ` · série ${streak} j` : ''}`, 80, 1000);
   return c;
 }
 
