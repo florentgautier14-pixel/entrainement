@@ -168,7 +168,7 @@ async function boot() {
   }
   if (!getMeta('startWeek')) {
     const t = todayKey();
-    setMeta('planRev', 5); // nouvelle installation : rien à migrer
+    setMeta('planRev', 6); // nouvelle installation : rien à migrer
     setMeta('startWeek', mondayOf(t));
     setMeta('pullStart', t);
     setMeta('installedAt', t);
@@ -185,12 +185,12 @@ async function boot() {
     resetFutureWeeks(todayKey(), weeksAround(race.date));
     setMeta('planRev', 3);
   }
-  // v6.4, v6.4.1 : chaque renfo commence par les pompes et tractions → description et durée des séances à venir.
-  if (getMeta('planRev', 0) < 5) {
+  // v6.4 à v6.4.2 : chaque renfo commence par les pompes et tractions → description et durée des séances à venir.
+  if (getMeta('planRev', 0) < 6) {
     for (const s of [...state.sessions.values()]) {
       if (s.kind === 'renfo' && s.status === 'planned' && s.date >= todayKey() && RENFO[s.renfo]) saveSession({ ...s, detail: renfoDetail(s.renfo) });
     }
-    setMeta('planRev', 5);
+    setMeta('planRev', 6);
   }
   // Retour de la page d'autorisation Strava ? (nettoie l'URL avant d'afficher)
   const callback = handleCallback();

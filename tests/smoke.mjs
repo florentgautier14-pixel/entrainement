@@ -110,7 +110,7 @@ const lv = await page.evaluate(async () => {
 });
 if (lv !== 'inclinee,5,10,lente,0') errors.push(`Variantes : niveaux faux ${lv}`);
 
-// Renfo : s'ouvre par pompes + tractions enchaînées, et la validation note la routine du jour.
+// Renfo : s'ouvre par pompes, récup, tractions, et la validation note la routine du jour.
 await page.evaluate(async () => {
   const s = await import('./js/streak.js');
   const { todayKey } = await import('./js/dates.js');
@@ -123,8 +123,8 @@ await page.locator('[data-act="start"]').click();
 await page.waitForTimeout(3600);
 const names = [await page.locator('#name').innerText()];
 if (process.env.SHOT_RENFO) await page.screenshot({ path: `${process.env.SHOT_RENFO}-2.png` });
-for (let n = 0; n < 3; n++) { await page.locator('#mainBtn').click(); names.push(await page.locator('#name').innerText()); }
-if (names.join() !== 'Pompes,Tractions,Récup,Relevés de jambes suspendu') errors.push(`Renfo : ouverture fausse ${names}`);
+for (let n = 0; n < 4; n++) { await page.locator('#mainBtn').click(); names.push(await page.locator('#name').innerText()); }
+if (names.join() !== 'Pompes,Récup,Tractions,Récup,Relevés de jambes suspendu') errors.push(`Renfo : ouverture fausse ${names}`);
 await page.locator('.pl-stop').click();
 await page.locator('.sheet [data-a="finish"]').click();
 if (process.env.SHOT_RENFO) await page.screenshot({ path: `${process.env.SHOT_RENFO}-3.png` });

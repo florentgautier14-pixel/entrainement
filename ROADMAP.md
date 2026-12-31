@@ -103,6 +103,10 @@
 - [x] Superman retiré de la séance D (Florent n'aime pas cet exercice).
 - [x] Pompes et tractions du début écrites dans la description de chaque séance de renfo.
 
+## Fait en v6.4.2
+
+- [x] Renfo : 1 min de récup entre les pompes et les tractions du début. Une série de hollow (A) et une de dead bug (B) en moins pour rester sous 15 min.
+
 ## Prochaines étapes (audit)
 
 - Tester l'envoi sur la montre avec Florent (cibles d'allure vers Garmin).

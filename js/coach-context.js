@@ -66,7 +66,7 @@ export function buildContext() {
     sessions,
     sessionsByWeek: Object.values(weeks),
     routine: {
-      description: '20 pompes + tractions chaque jour (progression depuis zéro), enchaînées d’une traite au début de chaque renfo',
+      description: '20 pompes + tractions chaque jour (progression depuis zéro), une série de chaque au début de chaque renfo',
       serie_actuelle_jours: count,
       record_serie_jours: bestStreak(),
       jours_valides_8_semaines: validated,
