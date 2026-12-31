@@ -35,7 +35,7 @@ export const RENFO = {
       { ex: 'dips', sets: 3, reps: 'max — garde 1-2 reps en réserve', work: 40, rest: 60 },
       { ex: 'pike', sets: 2, reps: '8-10 reps', work: 40, rest: 60 },
       { ex: 'planche', sets: 1, time: 45, rest: 30 },
-      { ex: 'hollow', sets: 2, time: 25, rest: 30 },
+      { ex: 'hollow', sets: 1, time: 25, rest: 30 },
     ],
   },
   B: {
@@ -45,7 +45,7 @@ export const RENFO = {
       { ex: 'releves', sets: 3, reps: '12-15 reps', work: 45, rest: 60 },
       { ex: 'plancheResp', sets: 2, time: 45, rest: 30 },
       { ex: 'plancheLat', sets: 1, time: 30, perSide: true, rest: 30 },
-      { ex: 'deadbug', sets: 2, reps: '10 par côté', work: 40, rest: 30 },
+      { ex: 'deadbug', sets: 1, reps: '10 par côté', work: 40, rest: 30 },
     ],
   },
   C: {
@@ -81,8 +81,8 @@ export const RENFO = {
 };
 
 /**
- * Ouverture de chaque séance (v6.4) : les pompes puis les tractions du jour, enchaînées sans pause,
- * puis une récup avant le travail spécialisé.
+ * Ouverture de chaque séance (v6.4) : les pompes puis les tractions du jour, une série de chaque,
+ * avec une récup après chacune (v6.4.2), avant le travail spécialisé.
  */
 export const OPENER = [
   { ex: 'pompes', routine: 'push', reps: '20 d’affilée', work: 75 },
@@ -118,8 +118,10 @@ export function buildSteps(letter, opts = {}) {
   const steps = [];
 
   if (opts.opener && opts.opener.length) {
-    opts.opener.forEach((it) => steps.push(workStep(it, 'D’entrée, d’une traite', opts)));
-    steps.push({ kind: 'rest', name: 'Récup', duration: OPENER_REST });
+    opts.opener.forEach((it) => steps.push(
+      workStep(it, 'Pour commencer', opts),
+      { kind: 'rest', name: 'Récup', duration: OPENER_REST },
+    ));
   }
 
   if (s.blocks) {

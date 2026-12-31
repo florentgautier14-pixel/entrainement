@@ -29,7 +29,7 @@ export function render(el) {
   el.innerHTML = `
     <a class="btn link" href="#/defi">‹ Défi</a>
     <h1 class="page-h">Renfo matin</h1>
-    <p class="page-sub">Chaque séance commence par tes pompes et tractions du jour, d’une traite. Chaise romaine + tapis · zéro haltère · optionnel — si la journée est chargée, on saute sans culpabiliser.${count ? ` · ${count} séance${count > 1 ? 's' : ''} guidée${count > 1 ? 's' : ''} au compteur` : ''}</p>
+    <p class="page-sub">Chaque séance commence par tes pompes et tractions du jour. Chaise romaine + tapis · zéro haltère · optionnel — si la journée est chargée, on saute sans culpabiliser.${count ? ` · ${count} séance${count > 1 ? 's' : ''} guidée${count > 1 ? 's' : ''} au compteur` : ''}</p>
     ${LETTERS.map((l) => {
       const r = RENFO[l];
       const dur = sessionDuration(l);
